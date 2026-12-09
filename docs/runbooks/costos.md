@@ -1,5 +1,9 @@
 # Costo mensual en AWS
 
+**Tope: 10 USD por mes.** Lo fijó Juan Ignacio el 09/12/2026. Superarlo o modificar el presupuesto requiere su autorización explícita. En la cuenta hay un presupuesto `octupus-tope-10-usd` que avisa por email a juanignacio@octupus.com al 80 % y al 100 % (real y proyectado). Si el gasto real llega al 100 %, AWS frena solo el rol de despliegue para que no pueda crear recursos nuevos (`infra/scripts/configurar-cuenta.sh`). El presupuesto mide el gasto sin descontar los créditos, para ver el costo real.
+
+> La tabla de abajo corresponde al diseño anterior (~36 USD). Se reemplaza por el diseño en Lightsail de ~10 USD (en curso).
+
 Precios aproximados de lista en N. Virginia, a confirmar con la calculadora de AWS (calculator.aws). No incluyen impuestos.
 
 | Componente | USD por mes |
