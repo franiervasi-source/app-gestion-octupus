@@ -1,4 +1,4 @@
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { Encabezado } from '../componentes/ui';
 import { useSesion } from '../lib/sesion';
 
@@ -15,6 +15,7 @@ export function Modulo() {
       <div className="max-w-2xl rounded border border-dashed border-linea bg-white px-6 py-8">
         <p className="font-medium">Este módulo está en construcción.</p>
         <p className="mt-2 text-texto-suave">Tu acceso ya está configurado: cuando se publique, aparece acá sin que tengas que hacer nada. Mientras tanto, la información sigue en APPLYSYS y en las planillas actuales.</p>
+        <Link to="/" className="mt-4 inline-block text-sm text-tinta hover:underline">Volver al inicio</Link>
       </div>
     </>
   );
