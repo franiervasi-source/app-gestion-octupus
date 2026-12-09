@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { and, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, lt, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { auditoria, eventosSeguridad, usuarios } from '../../../db/esquema';
 import { DbService } from '../../../comun/db.service';
@@ -14,6 +14,7 @@ const esquemaFiltro = z.object({
   desde: z.string().optional(),
   hasta: z.string().optional(),
   antesDe: z.coerce.number().int().optional(), // paginación por id
+  incluirSistema: z.enum(['si', 'no']).default('no'), // cambios sin usuario: carga inicial y procesos automáticos
   limite: z.coerce.number().int().min(1).max(200).default(50),
 });
 
@@ -51,6 +52,7 @@ export class AuditoriaController {
           f.desde ? gte(auditoria.fecha, new Date(f.desde)) : undefined,
           f.hasta ? lte(auditoria.fecha, new Date(f.hasta + 'T23:59:59')) : undefined,
           f.antesDe ? lt(auditoria.id, f.antesDe) : undefined,
+          f.incluirSistema === 'no' ? isNotNull(auditoria.usuarioId) : undefined,
         ),
       )
       .orderBy(desc(auditoria.id))

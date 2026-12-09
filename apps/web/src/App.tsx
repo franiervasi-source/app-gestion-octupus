@@ -1,0 +1,42 @@
+import { lazy, Suspense } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { Estructura } from './componentes/Estructura';
+import { ProveedorSesion } from './lib/sesion';
+import { Auditoria } from './paginas/admin/Auditoria';
+import { Roles } from './paginas/admin/Roles';
+import { Sociedades } from './paginas/admin/Sociedades';
+import { Usuarios } from './paginas/admin/Usuarios';
+import { Inicio } from './paginas/Inicio';
+import { CambiarClave } from './paginas/ingreso/CambiarClave';
+import { Ingresar } from './paginas/ingreso/Ingresar';
+import { SegundoFactor } from './paginas/ingreso/SegundoFactor';
+import { Modulo } from './paginas/Modulo';
+
+// La pantalla de tipo de cambio trae la librería de gráficos: se carga recién cuando se abre.
+const TipoCambio = lazy(() => import('./paginas/admin/TipoCambio').then((m) => ({ default: m.TipoCambio })));
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/ingresar" element={<Ingresar />} />
+      <Route path="/ingresar/2fa" element={<SegundoFactor />} />
+      <Route path="/ingresar/clave" element={<CambiarClave />} />
+      <Route
+        element={
+          <ProveedorSesion>
+            <Estructura />
+          </ProveedorSesion>
+        }
+      >
+        <Route index element={<Inicio />} />
+        <Route path="m/:codigo" element={<Modulo />} />
+        <Route path="admin/usuarios" element={<Usuarios />} />
+        <Route path="admin/roles" element={<Roles />} />
+        <Route path="admin/sociedades" element={<Sociedades />} />
+        <Route path="admin/tipo-cambio" element={<Suspense fallback={<p className="text-texto-suave">Cargando…</p>}><TipoCambio /></Suspense>} />
+        <Route path="admin/auditoria" element={<Auditoria />} />
+        <Route path="*" element={<Inicio />} />
+      </Route>
+    </Routes>
+  );
+}
