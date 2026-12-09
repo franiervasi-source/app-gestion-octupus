@@ -1,0 +1,58 @@
+/**
+ * Catálogo de módulos y permisos. Un permiso es "modulo:accion".
+ * Agregar un módulo = sumarlo acá; el menú y el editor de roles lo toman solos.
+ */
+export interface DefinicionModulo {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  estado: 'disponible' | 'en_construccion';
+  permisos: { codigo: string; nombre: string }[];
+}
+
+const estandar = (m: string) => [
+  { codigo: `${m}:ver`, nombre: 'Ver' },
+  { codigo: `${m}:editar`, nombre: 'Crear y editar' },
+  { codigo: `${m}:aprobar`, nombre: 'Aprobar y cerrar' },
+  { codigo: `${m}:exportar`, nombre: 'Exportar' },
+];
+
+export const MODULOS: DefinicionModulo[] = [
+  { codigo: 'gestion', nombre: 'Tablero y reportes', descripcion: 'EERR, plan vs. real, flujo de caja, vista de accionistas', estado: 'en_construccion', permisos: estandar('gestion') },
+  { codigo: 'ventas', nombre: 'Ventas y facturación', descripcion: 'Comprobantes, cuenta corriente, cobranzas, diferencia de cambio', estado: 'en_construccion', permisos: estandar('ventas') },
+  { codigo: 'contratos', nombre: 'Órdenes de compra y clientes', descripcion: 'OC, contratos, cartera vigente, renovaciones', estado: 'en_construccion', permisos: estandar('contratos') },
+  { codigo: 'caja', nombre: 'Finanzas y caja', descripcion: 'Cajas y bancos, conciliación, impuestos', estado: 'en_construccion', permisos: estandar('caja') },
+  { codigo: 'compras', nombre: 'Compras y pagos', descripcion: 'Facturas recibidas, órdenes de pago, retenciones', estado: 'en_construccion', permisos: estandar('compras') },
+  { codigo: 'comercial', nombre: 'Oportunidades y cotización', descripcion: 'Pipeline, forecast, cotizador', estado: 'en_construccion', permisos: estandar('comercial') },
+  { codigo: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Asignaciones, imputación, ocupación, costo real', estado: 'en_construccion', permisos: estandar('proyectos') },
+  {
+    codigo: 'rrhh',
+    nombre: 'Recursos humanos',
+    descripcion: 'Legajos, licencias, liquidaciones',
+    estado: 'en_construccion',
+    permisos: [...estandar('rrhh'), { codigo: 'rrhh:ver_sueldos', nombre: 'Ver sueldos y liquidaciones' }],
+  },
+  { codigo: 'maestros', nombre: 'Configuración de negocio', descripcion: 'Clientes, proveedores, plan de cuentas, mapeo de conceptos, parámetros de costo', estado: 'en_construccion', permisos: estandar('maestros') },
+  {
+    codigo: 'plataforma',
+    nombre: 'Administración',
+    descripcion: 'Usuarios, roles, sociedades, tipo de cambio, auditoría',
+    estado: 'disponible',
+    permisos: [
+      { codigo: 'plataforma:usuarios_ver', nombre: 'Ver usuarios' },
+      { codigo: 'plataforma:usuarios_editar', nombre: 'Crear y editar usuarios' },
+      { codigo: 'plataforma:roles_ver', nombre: 'Ver roles' },
+      { codigo: 'plataforma:roles_editar', nombre: 'Crear y editar roles' },
+      { codigo: 'plataforma:sociedades_ver', nombre: 'Ver sociedades y accionistas' },
+      { codigo: 'plataforma:sociedades_editar', nombre: 'Editar sociedades y accionistas' },
+      { codigo: 'plataforma:tipo_cambio_ver', nombre: 'Ver tipo de cambio' },
+      { codigo: 'plataforma:tipo_cambio_editar', nombre: 'Cargar tipo de cambio' },
+      { codigo: 'plataforma:auditoria_ver', nombre: 'Ver auditoría' },
+      { codigo: 'plataforma:auditoria_revertir', nombre: 'Revertir cambios' },
+    ],
+  },
+  { codigo: 'asistente', nombre: 'Asistente', descripcion: 'Preguntas sobre cómo usar la app', estado: 'en_construccion', permisos: [{ codigo: 'asistente:ver', nombre: 'Usar el asistente' }] },
+];
+
+export const TODOS_LOS_PERMISOS = MODULOS.flatMap((m) => m.permisos.map((p) => p.codigo));
+export const esPermisoValido = (p: string) => TODOS_LOS_PERMISOS.includes(p);

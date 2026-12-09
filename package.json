@@ -1,0 +1,18 @@
+{
+  "name": "app-gestion-octupus",
+  "private": true,
+  "version": "0.1.0",
+  "description": "App de gestión y control de Octupus (Argentina, México, Colombia)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev:api": "pnpm --filter @octupus/api dev",
+    "dev:web": "pnpm --filter @octupus/web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "db:migrate": "pnpm --filter @octupus/api db:migrate",
+    "db:seed": "pnpm --filter @octupus/api db:seed"
+  }
+}
