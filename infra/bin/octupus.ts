@@ -1,43 +1,48 @@
 /**
- * Infraestructura de la app. Ver docs/runbooks/despliegue.md para el orden de despliegue.
- *   cdk deploy Octupus-Global
+ * Infraestructura de la app, en una sola cuenta de AWS (sin AWS Organizations, para no perder los créditos).
+ * Orden de despliegue: docs/runbooks/despliegue.md. Costos: docs/runbooks/costos.md.
+ *
+ *   cdk deploy Octupus-Global Octupus-Respaldo
  *   cdk deploy Octupus-Desarrollo
- *   cdk deploy Octupus-Produccion-Primaria Octupus-Produccion-Secundaria
+ *   cdk deploy Octupus-Produccion
+ *   cdk deploy Octupus-Recuperacion   ← solo si cae la región principal (docs/runbooks/recuperacion.md)
  */
 import { App } from 'aws-cdk-lib';
 import { GlobalStack } from '../lib/global-stack';
 import { RegionStack } from '../lib/region-stack';
+import { RespaldoStack } from '../lib/respaldo-stack';
 
 const app = new App();
 const ctx = (k: string) => app.node.tryGetContext(k) as string | undefined;
 const cuenta = process.env.CDK_DEFAULT_ACCOUNT;
-const primaria = ctx('regionPrimaria') ?? 'us-east-1';
-const secundaria = ctx('regionSecundaria') ?? 'us-east-2';
+const principal = ctx('regionPrimaria') ?? 'us-east-1';
+const respaldo = ctx('regionSecundaria') ?? 'us-east-2';
 const dominio = ctx('dominio') ?? 'gestion.octupuscloud.com';
+const ecrUri = (region: string) => `${cuenta ?? '000000000000'}.dkr.ecr.${region}.amazonaws.com/octupus-app`;
 
 const global = new GlobalStack(app, 'Octupus-Global', {
-  env: { account: cuenta, region: primaria },
+  env: { account: cuenta, region: principal },
   repoGithub: ctx('repoGithub') ?? 'franiervasi-source/app-gestion-octupus',
   zonaHospedada: ctx('zonaHospedada') ?? 'octupuscloud.com',
   dominio,
-  ipPrimaria: ctx('ipPrimaria'),
-  ipSecundaria: ctx('ipSecundaria'),
-  regionSecundaria: secundaria,
+  regionRespaldo: respaldo,
+  ipProduccion: ctx('ipProduccion'),
+  emailAlertas: ctx('emailAlertas'),
 });
-const ecrUri = (region: string) => `${cuenta ?? '000000000000'}.dkr.ecr.${region}.amazonaws.com/octupus-app`;
+const resp = new RespaldoStack(app, 'Octupus-Respaldo', { env: { account: cuenta, region: respaldo }, entorno: 'produccion' });
 
-new RegionStack(app, 'Octupus-Desarrollo', { env: { account: cuenta, region: primaria }, entorno: 'desarrollo', rol: 'primaria', dominio: `dev.${dominio}`, ecrUri: ecrUri(primaria) }).addDependency(global);
+new RegionStack(app, 'Octupus-Desarrollo', { env: { account: cuenta, region: principal }, entorno: 'desarrollo', modo: 'desarrollo', dominio: `dev.${dominio}`, ecrUri: ecrUri(principal) }).addDependency(global);
 
-const bucketSecundario = `octupus-produccion-archivos-${cuenta ?? '000000000000'}-${secundaria}`;
-const prodPrimaria = new RegionStack(app, 'Octupus-Produccion-Primaria', { env: { account: cuenta, region: primaria }, entorno: 'produccion', rol: 'primaria', dominio, ecrUri: ecrUri(primaria), bucketReplica: bucketSecundario });
-prodPrimaria.addDependency(global);
-const prodSecundaria = new RegionStack(app, 'Octupus-Produccion-Secundaria', {
-  env: { account: cuenta, region: secundaria },
+const prod = new RegionStack(app, 'Octupus-Produccion', { env: { account: cuenta, region: principal }, entorno: 'produccion', modo: 'produccion', dominio, ecrUri: ecrUri(principal), regionRespaldo: respaldo });
+prod.addDependency(global);
+prod.addDependency(resp);
+
+new RegionStack(app, 'Octupus-Recuperacion', {
+  env: { account: cuenta, region: respaldo },
   entorno: 'produccion',
-  rol: 'secundaria',
+  modo: 'recuperacion',
   dominio,
-  ecrUri: ecrUri(secundaria),
-  arnDbPrimaria: ctx('arnDbPrimaria') ?? `arn:aws:rds:${primaria}:${cuenta ?? '000000000000'}:db:octupus-produccion`,
-  arnSecretoDb: ctx('arnSecretoDb') ?? 'PENDIENTE-ver-output-ArnSecretoBase',
+  ecrUri: ecrUri(respaldo),
+  arnRespaldos: ctx('arnRespaldos') ?? 'PENDIENTE-output-ArnRespaldosCopiados',
+  arnSecretoDb: ctx('arnSecretoDb') ?? 'PENDIENTE-output-ArnSecretoBase',
 });
-prodSecundaria.addDependency(prodPrimaria);

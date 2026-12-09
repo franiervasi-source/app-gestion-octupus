@@ -55,7 +55,7 @@ Con Docker: `docker compose up` levanta la base y la app en http://localhost:300
 apps/api/          Backend NestJS. Un módulo por carpeta en src/modulos/
 apps/web/          Frontend React. Mismas carpetas de módulos en src/paginas/
 packages/dominio/  Cálculos de negocio puros con tests (costo hora, tipo de cambio, cascada)
-infra/             AWS CDK: red, servidores, PostgreSQL, S3, DNS con failover
+infra/             AWS CDK: red, servidor, PostgreSQL con respaldo copiado a otra región, S3, DNS y aviso de caída
 docs/              Decisiones (adr/), reglas de negocio, manual de usuario y runbooks
 ```
 
