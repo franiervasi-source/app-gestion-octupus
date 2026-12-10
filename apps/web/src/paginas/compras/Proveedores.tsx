@@ -1,0 +1,65 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
+import { api } from '../../lib/api';
+import { useSesion } from '../../lib/sesion';
+import type { Cuenta } from '../contabilidad/Contabilidad';
+import type { Proveedor } from './Compras';
+
+export function Proveedores() {
+  const { puede, sociedad } = useSesion();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['compras-proveedores', sociedad?.id], queryFn: () => api<Proveedor[]>('/compras/proveedores') });
+  const plan = useQuery({ queryKey: ['conta-cuentas', sociedad?.id], enabled: puede('contabilidad:ver'), queryFn: () => api<Cuenta[]>('/contabilidad/cuentas') });
+  const [editar, setEditar] = useState<Proveedor | 'nuevo' | null>(null);
+  const [buscar, setBuscar] = useState('');
+  const filas = (q.data ?? []).filter((p) => !buscar || `${p.nombre} ${p.razonSocial ?? ''} ${p.identificacionFiscal ?? ''}`.toLowerCase().includes(buscar.toLowerCase())).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const cuentaDe = new Map((plan.data ?? []).map((c) => [c.id, c]));
+  return (
+    <>
+      <Encabezado titulo="Proveedores" descripcion="Datos fiscales, plazo de pago y a qué cuenta de gasto van sus facturas." acciones={puede('compras:editar') && <Boton onClick={() => setEditar('nuevo')}>Nuevo proveedor</Boton>} />
+      <div className="mb-3 w-72"><Campo etiqueta="Buscar"><Entrada value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre o CUIT" /></Campo></div>
+      <Tabla
+        filas={filas}
+        clave={(p) => p.id}
+        alClicFila={puede('compras:editar') ? setEditar : undefined}
+        vacio="No hay proveedores cargados."
+        columnas={[
+          { titulo: 'Proveedor', celda: (p) => <><span className="font-medium">{p.nombre}</span>{p.razonSocial && <span className="block text-xs text-texto-suave">{p.razonSocial}</span>}</> },
+          { titulo: 'CUIT', celda: (p) => p.identificacionFiscal ?? <span className="text-atencion">Falta</span> },
+          { titulo: 'Gasto', celda: (p) => (p.cuentaGastoId ? cuentaDe.get(p.cuentaGastoId)?.nombre : <span className="text-texto-suave">Sin asignar</span>) },
+          { titulo: 'Plazo', numerica: true, celda: (p) => `${p.plazoPagoDias} días` },
+          { titulo: '', celda: (p) => <span className="flex items-center gap-3">{p.sujetoRetencion && <Insignia>Retención Ganancias</Insignia>}{!p.activo && <Insignia>Inactivo</Insignia>}<Link onClick={(e) => e.stopPropagation()} to={`/compras/cuenta-corriente?proveedor=${p.id}`} className="text-tinta hover:underline">Cuenta corriente</Link></span> },
+        ]}
+      />
+      <Dialogo abierto={!!editar} titulo={editar === 'nuevo' ? 'Nuevo proveedor' : editar ? editar.nombre : ''} alCerrar={() => setEditar(null)} ancho="max-w-2xl">
+        {editar && <FormProveedor proveedor={editar === 'nuevo' ? null : editar} cuentas={(plan.data ?? []).filter((c) => c.imputable && c.activo && c.codigo.startsWith('5'))} alListo={() => { qc.invalidateQueries({ queryKey: ['compras-proveedores'] }); setEditar(null); }} />}
+      </Dialogo>
+    </>
+  );
+}
+
+function FormProveedor({ proveedor, cuentas, alListo }: { proveedor: Proveedor | null; cuentas: Cuenta[]; alListo: () => void }) {
+  const [d, setD] = useState({ nombre: proveedor?.nombre ?? '', razonSocial: proveedor?.razonSocial ?? '', identificacionFiscal: proveedor?.identificacionFiscal ?? '', condicionIva: proveedor?.condicionIva ?? 'Responsable inscripto', cuentaGastoId: proveedor?.cuentaGastoId ?? '', email: proveedor?.email ?? '', cbu: proveedor?.cbu ?? '', plazoPagoDias: String(proveedor?.plazoPagoDias ?? 30), sujetoRetencion: proveedor?.sujetoRetencion ?? false, activo: proveedor?.activo ?? true });
+  const set = (k: keyof typeof d) => ({ value: String(d[k]), onChange: (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value }) });
+  const m = useMutation({ mutationFn: () => api(proveedor ? `/compras/proveedores/${proveedor.id}` : '/compras/proveedores', { metodo: proveedor ? 'PATCH' : 'POST', cuerpo: { ...d, cuentaGastoId: d.cuentaGastoId || null, plazoPagoDias: Number(d.plazoPagoDias) } }), onSuccess: alListo });
+  return (
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
+      {m.isError && <Aviso tipo="error">{mensajeDeError(m.error)}</Aviso>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Campo etiqueta="Nombre"><Entrada {...set('nombre')} required autoFocus /></Campo>
+        <Campo etiqueta="Razón social"><Entrada {...set('razonSocial')} /></Campo>
+        <Campo etiqueta="CUIT"><Entrada {...set('identificacionFiscal')} /></Campo>
+        <Campo etiqueta="Condición frente al IVA"><Selector {...set('condicionIva')}><option>Responsable inscripto</option><option>Monotributo</option><option>Exento</option><option>Proveedor del exterior</option></Selector></Campo>
+        <Campo etiqueta="Email"><Entrada type="email" {...set('email')} /></Campo>
+        <Campo etiqueta="CBU o alias"><Entrada {...set('cbu')} /></Campo>
+        <Campo etiqueta="Plazo de pago (días)"><Entrada type="number" min={0} max={365} {...set('plazoPagoDias')} /></Campo>
+        <Campo etiqueta="Cuenta de gasto"><Selector {...set('cuentaGastoId')}><option value="">Sin asignar</option>{cuentas.map((c) => <option key={c.id} value={c.id}>{c.codigo} {c.nombre}</option>)}</Selector></Campo>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.sujetoRetencion} onChange={(e) => setD({ ...d, sujetoRetencion: e.target.checked })} /> Se le retiene Ganancias al pagarle</label>
+      {proveedor && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Proveedor activo</label>}
+      <div className="flex justify-end"><Boton type="submit" ocupado={m.isPending}>{proveedor ? 'Guardar' : 'Crear proveedor'}</Boton></div>
+    </form>
+  );
+}

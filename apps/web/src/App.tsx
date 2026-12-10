@@ -15,6 +15,13 @@ import { Caja } from './paginas/caja/Caja';
 import { Cuentas } from './paginas/caja/Cuentas';
 import { Movimientos } from './paginas/caja/Movimientos';
 import { Rubros } from './paginas/caja/Rubros';
+import { Compras } from './paginas/compras/Compras';
+import { CuentaCorrienteProveedor } from './paginas/compras/CuentaCorrienteProveedor';
+import { FacturasRecibidas } from './paginas/compras/FacturasRecibidas';
+import { IvaCompras } from './paginas/compras/IvaCompras';
+import { Pagos } from './paginas/compras/Pagos';
+import { Proveedores } from './paginas/compras/Proveedores';
+import { RetencionesPracticadas } from './paginas/compras/RetencionesPracticadas';
 import { Configuracion } from './paginas/contabilidad/Configuracion';
 import { Contabilidad } from './paginas/contabilidad/Contabilidad';
 import { IvaVentas } from './paginas/contabilidad/IvaVentas';
@@ -51,6 +58,14 @@ export function App() {
       >
         <Route index element={<Inicio />} />
         <Route path="m/:codigo" element={<Modulo />} />
+        <Route path="compras" element={<Compras />}>
+          <Route index element={<FacturasRecibidas />} />
+          <Route path="pagos" element={<Pagos />} />
+          <Route path="cuenta-corriente" element={<CuentaCorrienteProveedor />} />
+          <Route path="iva" element={<IvaCompras />} />
+          <Route path="retenciones" element={<RetencionesPracticadas />} />
+          <Route path="proveedores" element={<Proveedores />} />
+        </Route>
         <Route path="caja" element={<Caja />}>
           <Route index element={<Movimientos />} />
           <Route path="cuentas" element={<Cuentas />} />
