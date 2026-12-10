@@ -383,3 +383,73 @@ export const cierresContables = pgTable('cierres_contables', {
   cerradoHasta: date('cerrado_hasta').notNull(),
   ...trazabilidad,
 });
+
+// ───────────────────────── Caja, bancos y gestión ─────────────────────────
+
+/** Bancos, cajas, fondos y tarjetas de cada sociedad. */
+export const cuentasTesoreria = pgTable(
+  'cuentas_tesoreria',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    nombre: text('nombre').notNull(), // como figura en el extracto: BBVA, Galicia, Caja
+    tipo: text('tipo').notNull().default('banco'), // banco, caja, inversion, tarjeta, exterior
+    moneda: varchar('moneda', { length: 3 }).notNull().default('ARS').references(() => monedas.codigo),
+    cuentaContableId: uuid('cuenta_contable_id').references(() => cuentas.id),
+    saldoInicial: numeric('saldo_inicial', { precision: 18, scale: 2 }).notNull().default('0'),
+    fechaSaldoInicial: date('fecha_saldo_inicial'),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('cuentas_tesoreria_nombre').on(t.sociedadId, sql`lower(${t.nombre})`)],
+);
+
+/** Rubros del EERR de gestión: categoría > subcategoría (ej. RRHH > Sueldos). */
+export const rubrosGestion = pgTable(
+  'rubros_gestion',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    categoria: text('categoria').notNull(),
+    subcategoria: text('subcategoria').notNull(),
+    orden: integer('orden').notNull().default(100),
+    /** Movimientos que no son ingreso ni gasto (transferencias entre cuentas, aportes): no suman al resultado. */
+    excluirDelResultado: boolean('excluir_del_resultado').notNull().default(false),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('rubros_gestion_nombre').on(sql`lower(${t.categoria})`, sql`lower(${t.subcategoria})`)],
+);
+
+export const movimientosTesoreria = pgTable(
+  'movimientos_tesoreria',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    cuentaTesoreriaId: uuid('cuenta_tesoreria_id').notNull().references(() => cuentasTesoreria.id),
+    fecha: date('fecha').notNull(),
+    concepto: text('concepto').notNull(),
+    detalle: text('detalle'),
+    /** Positivo = entra plata (crédito); negativo = sale (débito). En la moneda de la cuenta. */
+    importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+    rubroId: uuid('rubro_id').references(() => rubrosGestion.id),
+    clasificadoPor: text('clasificado_por'), // importacion, regla, historia, usuario
+    nota: text('nota'),
+    origen: text('origen').notNull().default('manual'), // importado, manual
+    /** Evita importar dos veces el mismo movimiento. */
+    claveImportacion: text('clave_importacion'),
+    ...trazabilidad,
+  },
+  (t) => [index('movimientos_tesoreria_fecha').on(t.sociedadId, t.fecha), uniqueIndex('movimientos_tesoreria_clave').on(t.cuentaTesoreriaId, t.claveImportacion)],
+);
+
+/** Reglas para clasificar solos los movimientos (texto que contiene el concepto o el detalle → rubro). */
+export const reglasRubro = pgTable('reglas_rubro', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+  patron: text('patron').notNull(),
+  signo: text('signo').notNull().default('ambos'), // ingreso, egreso, ambos
+  rubroId: uuid('rubro_id').notNull().references(() => rubrosGestion.id),
+  prioridad: integer('prioridad').notNull().default(100),
+  activo: boolean('activo').notNull().default(true),
+  ...trazabilidad,
+});

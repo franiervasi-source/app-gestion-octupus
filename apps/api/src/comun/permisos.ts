@@ -18,11 +18,11 @@ const estandar = (m: string) => [
 ];
 
 export const MODULOS: DefinicionModulo[] = [
-  { codigo: 'gestion', nombre: 'Tablero y reportes', descripcion: 'EERR, plan vs. real, flujo de caja, vista de accionistas', estado: 'en_construccion', permisos: estandar('gestion') },
+  { codigo: 'gestion', nombre: 'Tablero y reportes', descripcion: 'EERR de gestión, vista de accionistas', estado: 'disponible', permisos: estandar('gestion') },
   { codigo: 'ventas', nombre: 'Ventas y facturación', descripcion: 'Clientes, plan de facturación, comprobantes, cobranzas, cuenta corriente, diferencia de cambio', estado: 'disponible', permisos: estandar('ventas') },
   { codigo: 'contabilidad', nombre: 'Contabilidad', descripcion: 'Plan de cuentas, asientos, libro diario, mayor, IVA y exportes para el estudio contable', estado: 'disponible', permisos: estandar('contabilidad') },
   { codigo: 'contratos', nombre: 'Órdenes de compra y clientes', descripcion: 'OC, contratos, cartera vigente, renovaciones', estado: 'en_construccion', permisos: estandar('contratos') },
-  { codigo: 'caja', nombre: 'Finanzas y caja', descripcion: 'Cajas y bancos, conciliación, impuestos', estado: 'en_construccion', permisos: estandar('caja') },
+  { codigo: 'caja', nombre: 'Caja y bancos', descripcion: 'Cuentas, movimientos, extractos y su clasificación', estado: 'disponible', permisos: estandar('caja') },
   { codigo: 'compras', nombre: 'Compras y pagos', descripcion: 'Facturas recibidas, órdenes de pago, retenciones', estado: 'en_construccion', permisos: estandar('compras') },
   { codigo: 'comercial', nombre: 'Oportunidades y cotización', descripcion: 'Pipeline, forecast, cotizador', estado: 'en_construccion', permisos: estandar('comercial') },
   { codigo: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Asignaciones, imputación, ocupación, costo real', estado: 'en_construccion', permisos: estandar('proyectos') },

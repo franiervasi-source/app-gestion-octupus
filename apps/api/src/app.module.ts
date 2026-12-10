@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ComunModule } from './comun/comun.module';
 import { PlataformaModule } from './modulos/plataforma/plataforma.module';
+import { CajaModule } from './modulos/caja/caja.module';
 import { ContabilidadModule } from './modulos/contabilidad/contabilidad.module';
 import { VentasModule } from './modulos/ventas/ventas.module';
 import { SaludController } from './salud.controller';
@@ -10,7 +11,7 @@ import { SaludController } from './salud.controller';
  * cuando se construye. Ver docs/adr/0001-monolito-modular.md.
  */
 @Module({
-  imports: [ComunModule, PlataformaModule, VentasModule, ContabilidadModule],
+  imports: [ComunModule, PlataformaModule, VentasModule, ContabilidadModule, CajaModule],
   controllers: [SaludController],
 })
 export class AppModule {}

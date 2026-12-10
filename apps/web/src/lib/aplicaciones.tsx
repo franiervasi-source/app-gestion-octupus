@@ -21,8 +21,8 @@ export interface Aplicacion {
 export const GRUPOS: Aplicacion['grupo'][] = ['Gestión', 'Ventas y clientes', 'Finanzas', 'Operación', 'Configuración', 'Administración'];
 
 export const APLICACIONES: Aplicacion[] = [
-  { id: 'tablero', nombre: 'Tablero de gestión', descripcion: 'EERR, plan vs. real y flujo de caja', ruta: '/m/gestion', grupo: 'Gestión', permiso: 'gestion:ver', modulo: 'gestion', icono: 'grafico' },
-  { id: 'accionistas', nombre: 'Vista de accionistas', descripcion: 'Indicadores clave en una pantalla', ruta: '/m/gestion', grupo: 'Gestión', permiso: 'gestion:ver', modulo: 'gestion', icono: 'presentacion' },
+  { id: 'tablero', nombre: 'EERR de gestión', descripcion: 'Ingresos, egresos y resultado por mes', ruta: '/gestion', grupo: 'Gestión', permiso: 'gestion:ver', modulo: 'gestion', icono: 'grafico' },
+  { id: 'accionistas', nombre: 'Vista de accionistas', descripcion: 'El año en una pantalla, en dólares', ruta: '/gestion/accionistas', grupo: 'Gestión', permiso: 'gestion:ver', modulo: 'gestion', icono: 'presentacion' },
   { id: 'ventas', nombre: 'Plan de facturación', descripcion: 'Qué facturar cada mes y en qué quedó', ruta: '/ventas', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'factura' },
   { id: 'comprobantes', nombre: 'Comprobantes', descripcion: 'Facturas, notas de crédito y débito', ruta: '/ventas/comprobantes', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'factura' },
   { id: 'cobranzas', nombre: 'Cobros y cuenta corriente', descripcion: 'Recibos, retenciones y diferencia de cambio', ruta: '/ventas/cobros', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'cobro' },
@@ -33,9 +33,9 @@ export const APLICACIONES: Aplicacion[] = [
   { id: 'diario', nombre: 'Libro diario', descripcion: 'Asientos manuales y automáticos', ruta: '/contabilidad', grupo: 'Finanzas', permiso: 'contabilidad:ver', modulo: 'contabilidad', icono: 'factura' },
   { id: 'balance', nombre: 'Sumas y saldos', descripcion: 'Balance de comprobación y mayor', ruta: '/contabilidad/sumas-y-saldos', grupo: 'Finanzas', permiso: 'contabilidad:ver', modulo: 'contabilidad', icono: 'grafico' },
   { id: 'iva', nombre: 'Libro IVA Ventas', descripcion: 'Base de la DDJJ de IVA', ruta: '/contabilidad/iva-ventas', grupo: 'Finanzas', permiso: 'contabilidad:ver', modulo: 'contabilidad', icono: 'impuesto' },
-  { id: 'caja', nombre: 'Caja y bancos', descripcion: 'Movimientos y conciliación bancaria', ruta: '/m/caja', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'banco' },
+  { id: 'caja', nombre: 'Caja y bancos', descripcion: 'Movimientos, extractos y saldos', ruta: '/caja', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'banco' },
   { id: 'compras', nombre: 'Compras y pagos', descripcion: 'Facturas recibidas y órdenes de pago', ruta: '/m/compras', grupo: 'Finanzas', permiso: 'compras:ver', modulo: 'compras', icono: 'carrito' },
-  { id: 'impuestos', nombre: 'Retenciones y percepciones', descripcion: 'Sufridas y practicadas', ruta: '/m/caja', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'impuesto' },
+  { id: 'impuestos', nombre: 'Retenciones sufridas', descripcion: 'Las que practicaron los clientes', ruta: '/ventas/retenciones', grupo: 'Finanzas', permiso: 'ventas:ver', modulo: 'ventas', icono: 'impuesto' },
   { id: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Asignaciones, imputación y ocupación', ruta: '/m/proyectos', grupo: 'Operación', permiso: 'proyectos:ver', modulo: 'proyectos', icono: 'reloj' },
   { id: 'rrhh', nombre: 'Legajos y licencias', descripcion: 'Personal, vacaciones y liquidaciones', ruta: '/m/rrhh', grupo: 'Operación', permiso: 'rrhh:ver', modulo: 'rrhh', icono: 'personas' },
   { id: 'plan-cuentas', nombre: 'Plan de cuentas', descripcion: 'Cuentas contables y rubros del EERR', ruta: '/contabilidad/plan', grupo: 'Configuración', permiso: 'contabilidad:ver', modulo: 'contabilidad', icono: 'engranaje' },
