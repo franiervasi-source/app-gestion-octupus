@@ -4,6 +4,8 @@ import { useSesion } from '../../lib/sesion';
 
 const PESTANAS = [
   { a: '/caja', t: 'Movimientos', fin: true },
+  { a: '/caja/cheques', t: 'Cheques' },
+  { a: '/caja/fondos', t: 'Fondos de inversión' },
   { a: '/caja/cuentas', t: 'Cuentas' },
   { a: '/caja/rubros', t: 'Rubros y reglas' },
 ];
