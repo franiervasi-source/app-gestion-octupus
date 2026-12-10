@@ -57,8 +57,9 @@ jobs:
           sudo apt-get install -y -qq postgresql-common >/dev/null
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           sudo apt-get install -y -qq postgresql-16 >/dev/null
-          sudo chmod -R a+rX "$GITHUB_WORKSPACE"
-          sudo -u postgres bash infra/lightsail/test/prueba-base.sh
+          # El usuario postgres no puede entrar a /home/runner: la prueba corre desde una copia
+          cp -r infra /tmp/infra && sudo chmod -R a+rX /tmp/infra
+          cd /tmp && sudo -u postgres bash /tmp/infra/lightsail/test/prueba-base.sh
 
   imagen:
     name: Imagen Docker
