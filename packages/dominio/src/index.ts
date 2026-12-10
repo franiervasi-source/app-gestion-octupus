@@ -9,3 +9,4 @@ export * from './rrhh';
 export * from './retenciones';
 export * from './proveedores';
 export * from './proyectos';
+export * from './comercial';
