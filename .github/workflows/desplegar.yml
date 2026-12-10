@@ -50,9 +50,17 @@ jobs:
           [ "$TAG" = inicial ] && TAG=${{ steps.imagen.outputs.tag }}
           # Producción solo actualiza el principal; desarrollo solo el respaldo
           ROL=$([ "$ENTORNO" = produccion ] && echo principal || echo respaldo)
+          # Un servidor recién creado tarda unos minutos en registrarse en Systems Manager
+          N=0
+          for i in $(seq 1 40); do
+            N=$(aws ssm describe-instance-information --filters Key=tag:Rol,Values=$ROL Key=PingStatus,Values=Online --query 'length(InstanceInformationList)' --output text)
+            [ "$N" -gt 0 ] && break
+            echo "Esperando que el servidor $ROL se registre en Systems Manager…"; sleep 15
+          done
+          [ "$N" -gt 0 ] || { echo "::error::Ningún servidor $ROL registrado en Systems Manager. Ver /var/log/octupus-arranque.log del servidor."; exit 1; }
           ID=$(aws ssm send-command --document-name AWS-RunShellScript --targets Key=tag:Rol,Values=$ROL \
             --comment "Publicar ${{ steps.imagen.outputs.tag }}" --timeout-seconds 900 \
-            --parameters commands="[\"set -e\",\"cd /opt/octupus\",\"aws ecr get-login-password --region us-east-1 | docker login -u AWS --password-stdin ${REPO%%/*}\",\"docker pull -q $REPO:$TAG\",\"docker rm -f extraer || true\",\"docker create --name extraer $REPO:$TAG\",\"rm -rf servidor && docker cp extraer:/app/servidor ./servidor && docker rm extraer\",\"bash servidor/actualizar.sh\"]" \
+            --parameters commands="[\"set -e\",\"while [ ! -f /etc/octupus/listo ]; do sleep 10; done\",\"cd /opt/octupus\",\"aws ecr get-login-password --region us-east-1 | docker login -u AWS --password-stdin ${REPO%%/*}\",\"docker pull -q $REPO:$TAG\",\"docker rm -f extraer || true\",\"docker create --name extraer $REPO:$TAG\",\"rm -rf servidor && docker cp extraer:/app/servidor ./servidor && docker rm extraer\",\"bash servidor/actualizar.sh\"]" \
             --query Command.CommandId --output text)
           for i in $(seq 1 60); do
             E=$(aws ssm list-commands --command-id $ID --query 'Commands[0].Status' --output text)
