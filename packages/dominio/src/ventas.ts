@@ -152,6 +152,20 @@ export function cobranzaProyectada(
   return out.sort((a, b) => a.fechaEsperada.localeCompare(b.fechaEsperada));
 }
 
+/**
+ * Lo que falta cobrar de una factura en su moneda (ej. dólares), en proporción al saldo en pesos.
+ * En Argentina se factura en dólares y el cliente paga en pesos al tipo de cambio del día anterior al pago.
+ */
+export function pendienteEnMoneda(f: FacturaConSaldo): Decimal {
+  if (f.saldo.lte(0) || f.totalAjustado.lte(0)) return new Decimal(0);
+  return new Decimal(f.factura.totalMoneda).times(Decimal.min(1, f.saldo.div(f.totalAjustado))).toDecimalPlaces(2);
+}
+
+/** Pesos que corresponde cobrar por un saldo en dólares al tipo de cambio del día anterior al pago. */
+export function importeAlCobrar(pendiente: Decimal.Value, tcDiaAnterior: Decimal.Value): Decimal {
+  return new Decimal(pendiente).times(tcDiaAnterior).toDecimalPlaces(2);
+}
+
 /** Retenciones sufridas en un cobro: lo que el cliente descontó y paga a la AFIP/ARCA o al fisco provincial. */
 export interface Retenciones {
   iva: Decimal.Value;
