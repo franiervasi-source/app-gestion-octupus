@@ -53,7 +53,8 @@ jobs:
           # Un servidor recién creado tarda unos minutos en registrarse en Systems Manager
           N=0
           for i in $(seq 1 40); do
-            N=$(aws ssm describe-instance-information --filters Key=tag:Rol,Values=$ROL Key=PingStatus,Values=Online --query 'length(InstanceInformationList)' --output text)
+            # AWS no deja combinar el filtro por etiqueta con otros: el estado se mira en la respuesta
+            N=$(aws ssm describe-instance-information --filters Key=tag:Rol,Values=$ROL --query "length(InstanceInformationList[?PingStatus=='Online'])" --output text)
             [ "$N" -gt 0 ] && break
             echo "Esperando que el servidor $ROL se registre en Systems Manager…"; sleep 15
           done
