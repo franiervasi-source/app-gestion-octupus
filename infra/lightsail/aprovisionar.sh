@@ -64,9 +64,15 @@ servidor() { # region nombre rol zona
   local act; act=$(aws ssm create-activation --region $R1 --iam-role octupus-servidores --registration-limit 1 \
     --default-instance-name "$nombre" --tags Key=App,Value=octupus Key=Rol,Value="$rol" --expiration-date "$(date -u -d '+1 day' +%FT%TZ)" --output json)
   local datos
-  datos="#!/bin/bash
+  # Lightsail antepone su propio script y ejecuta todo con sh (no bash): el arranque se escribe a un archivo
+  # y se corre con bash, porque usa opciones que sh no tiene (set -o pipefail).
+  datos="#!/bin/sh
+cat > /root/arranque.sh <<'OCTUPUS_FIN'
 export ROL=$rol ACTIVACION_ID=$(echo "$act" | jq -r .ActivationId) ACTIVACION_CODIGO=$(echo "$act" | jq -r .ActivationCode) REGION_SSM=$R1
-$(cat "$(dirname "$0")/servidor/arranque.sh")"
+$(cat "$(dirname "$0")/servidor/arranque.sh")
+OCTUPUS_FIN
+chmod 700 /root/arranque.sh
+bash /root/arranque.sh"
   aws lightsail create-instances --region "$region" --instance-names "$nombre" --availability-zone "$zona" \
     --blueprint-id ubuntu_24_04 --bundle-id "$(plan "$region")" --user-data "$datos" --tags key=App,value=octupus >/dev/null
   aws lightsail wait instance-running --region "$region" --instance-name "$nombre" 2>/dev/null || sleep 60
