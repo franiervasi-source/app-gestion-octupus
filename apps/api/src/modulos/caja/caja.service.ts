@@ -139,9 +139,16 @@ export class CajaService {
   async saldos(sociedadId: string) {
     const db = this.dbs.db;
     const cs = await db.select().from(cuentasTesoreria).where(eq(cuentasTesoreria.sociedadId, sociedadId)).orderBy(asc(cuentasTesoreria.nombre));
+    // El saldo inicial es el saldo al cierre de su fecha: se le suman solo los movimientos posteriores
     const sumas = await db
-      .select({ id: movimientosTesoreria.cuentaTesoreriaId, total: sql<string>`sum(${movimientosTesoreria.importe})`, ultimo: sql<string>`max(${movimientosTesoreria.fecha})`, cantidad: sql<number>`count(*)` })
+      .select({
+        id: movimientosTesoreria.cuentaTesoreriaId,
+        total: sql<string>`coalesce(sum(${movimientosTesoreria.importe}) filter (where ${cuentasTesoreria.fechaSaldoInicial} is null or ${movimientosTesoreria.fecha} > ${cuentasTesoreria.fechaSaldoInicial}), 0)`,
+        ultimo: sql<string>`max(${movimientosTesoreria.fecha})`,
+        cantidad: sql<number>`count(*)`,
+      })
       .from(movimientosTesoreria)
+      .innerJoin(cuentasTesoreria, eq(cuentasTesoreria.id, movimientosTesoreria.cuentaTesoreriaId))
       .where(eq(movimientosTesoreria.sociedadId, sociedadId))
       .groupBy(movimientosTesoreria.cuentaTesoreriaId);
     return cs.map((c) => {

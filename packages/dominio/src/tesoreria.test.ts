@@ -37,4 +37,11 @@ describe('cheques', () => {
     expect(movimientoDeCheque('recibido', 'depositado', 'rechazar', 100)).toBeNull();
     expect(movimientoDeCheque('emitido', 'emitido', 'debitar', 100)!.toNumber()).toBe(-100);
   });
+
+  it('la tenencia inicial suma cuotapartes como una suscripción', () => {
+    const t = tenenciaFondo([{ tipo: 'saldo_inicial', importe: 66532237.83, cuotapartes: 327375.01 }], 66532237.83 / 327375.01);
+    expect(t.cuotapartes.toNumber()).toBe(327375.01);
+    expect(t.valorActual!.toNumber()).toBe(66532237.83);
+    expect(t.ganancia!.toNumber()).toBe(0);
+  });
 });

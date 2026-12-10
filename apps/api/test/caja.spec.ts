@@ -61,6 +61,16 @@ describe('caja, bancos y gestión', () => {
     expect(bbva.saldo).toBe((-1000 - 1200 - 800 + 1000000 - 500000 - 900 - 15000 - 7000).toFixed(2));
   });
 
+  it('con saldo inicial a una fecha, solo se suman los movimientos posteriores', async () => {
+    const bbva = (await conSoc(a.get('/api/caja/cuentas'))).body.find((c: { nombre: string }) => c.nombre === 'BBVA');
+    // Saldo del extracto al cierre del 31/01: los movimientos de enero ya están adentro
+    const r = await conSoc(a.patch(`/api/caja/cuentas/${bbva.id}`, { saldoInicial: 600000, fechaSaldoInicial: '2026-01-31' }));
+    expect(r.status).toBe(200);
+    const despues = (await conSoc(a.get('/api/caja/cuentas'))).body.find((c: { nombre: string }) => c.nombre === 'BBVA');
+    expect(despues.saldo).toBe((600000 - 900 - 15000 - 7000).toFixed(2));
+    await conSoc(a.patch(`/api/caja/cuentas/${bbva.id}`, { saldoInicial: 0, fechaSaldoInicial: null }));
+  });
+
   it('EERR de gestión en pesos y en dólares, sin las transferencias entre cuentas', async () => {
     const ars = await conSoc(a.get('/api/gestion/eerr?anio=2026'));
     expect(ars.status).toBe(200);

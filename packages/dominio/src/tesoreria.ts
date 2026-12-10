@@ -3,7 +3,7 @@ import Decimal from 'decimal.js';
 /** Fondos comunes de inversión y cheques. */
 
 export interface OperacionFondo {
-  tipo: 'suscripcion' | 'rescate';
+  tipo: 'suscripcion' | 'rescate' | 'saldo_inicial';
   importe: Decimal.Value;
   cuotapartes: Decimal.Value;
 }
@@ -17,7 +17,8 @@ export function tenenciaFondo(ops: OperacionFondo[], valorCuotaparte: Decimal.Va
   let suscripto = new Decimal(0);
   let rescatado = new Decimal(0);
   for (const o of ops) {
-    if (o.tipo === 'suscripcion') {
+    // La tenencia inicial (cuando se empieza a llevar el fondo) cuenta como lo invertido
+    if (o.tipo === 'suscripcion' || o.tipo === 'saldo_inicial') {
       cuotapartes = cuotapartes.plus(o.cuotapartes);
       suscripto = suscripto.plus(o.importe);
     } else {

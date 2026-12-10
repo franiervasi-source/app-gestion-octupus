@@ -52,7 +52,7 @@ function FormCuenta({ cuenta, alListo }: { cuenta: CuentaTesoreria | null; alLis
         <Campo etiqueta="Tipo"><Selector {...set('tipo')}>{Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selector></Campo>
         <Campo etiqueta="Moneda"><Selector {...set('moneda')}><option>ARS</option><option>USD</option><option>MXN</option></Selector></Campo>
         <Campo etiqueta="Saldo inicial"><Entrada inputMode="decimal" {...set('saldoInicial')} /></Campo>
-        <Campo etiqueta="Fecha del saldo inicial"><Entrada type="date" {...set('fechaSaldoInicial')} /></Campo>
+        <Campo etiqueta="Fecha del saldo inicial" ayuda="El saldo al cierre de ese día, como figura en el extracto. Se le suman los movimientos posteriores."><Entrada type="date" {...set('fechaSaldoInicial')} /></Campo>
       </div>
       {plan.data && (
         <Campo etiqueta="Cuenta contable">

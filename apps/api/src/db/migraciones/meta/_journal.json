@@ -141,6 +141,13 @@
       "when": 1796924597740,
       "tag": "0019_contabilidad_erp_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796927520942,
+      "tag": "0020_fondos_tenencia_inicial",
+      "breakpoints": true
     }
   ]
 }
