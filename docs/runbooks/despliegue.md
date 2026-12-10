@@ -10,7 +10,7 @@ Cuenta 831738147571 (info@octupuscloud.com), plan Paid. Tope de 10 USD por mes (
 2. **Entornos en GitHub** (Settings → Environments): `desarrollo` y `produccion` (este con revisores obligatorios). En la configuración del repo, variable `AWS_ROL_DESPLIEGUE` = `arn:aws:iam::831738147571:role/octupus-github-despliegue`.
 3. **Servidores**: correr el flujo **Infraestructura** (Actions → Infraestructura → Run workflow) y aprobarlo. Crea los dos servidores, sus IPs fijas, el firewall, los secretos, el repositorio de imágenes y los avisos. Al terminar muestra las dos direcciones provisorias.
 4. **Confirmar el email de SNS** que llega a juanignacio@octupus.com (avisos de caída).
-5. **Primera publicación**: crear el tag `v2027.01.0` sobre `main` (o correr **Desplegar** a mano). Producción va al principal; desarrollo, al respaldo.
+5. **Primera publicación**: Actions → Desplegar → Run workflow → entorno `produccion` (o crear un tag `vAAAA.MM.N` sobre `main`). Producción va al principal; desarrollo, al respaldo.
 6. **Primer administrador** (Systems Manager → Fleet Manager → octupus-principal → Run command, o desde CloudShell):
    ```bash
    aws ssm send-command --document-name AWS-RunShellScript --targets Key=tag:Rol,Values=principal \

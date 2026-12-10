@@ -1,12 +1,18 @@
 name: Desplegar
 
-# Desarrollo: cada merge a main. Producción: al publicar un tag v* (environment "produccion" con aprobación).
+# Desarrollo: cada merge a main. Producción: al publicar un tag v* o al correrlo a mano eligiendo "produccion" (environment "produccion").
 # GitHub entra a AWS con OIDC (rol octupus-github-despliegue): no hay claves guardadas.
 on:
   push:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      entorno:
+        description: "Dónde publicar (producción va al servidor principal)"
+        type: choice
+        options: [desarrollo, produccion]
+        default: desarrollo
 
 permissions:
   id-token: write
@@ -17,10 +23,10 @@ concurrency: desplegar
 jobs:
   desplegar:
     runs-on: ubuntu-latest
-    environment: ${{ startsWith(github.ref, 'refs/tags/') && 'produccion' || 'desarrollo' }}
+    environment: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.entorno == 'produccion') && 'produccion' || 'desarrollo' }}
     env:
       AWS_REGION: us-east-1
-      ENTORNO: ${{ startsWith(github.ref, 'refs/tags/') && 'produccion' || 'desarrollo' }}
+      ENTORNO: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.entorno == 'produccion') && 'produccion' || 'desarrollo' }}
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
