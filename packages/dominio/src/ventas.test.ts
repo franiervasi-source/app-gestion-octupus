@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cobranzaProyectada, type ComprobanteVenta, estadoCuota, facturasConSaldo, sumarDias, totalCancelado } from './ventas';
+import { cobranzaProyectada, importeAlCobrar, pendienteEnMoneda, type ComprobanteVenta, estadoCuota, facturasConSaldo, sumarDias, totalCancelado } from './ventas';
 
 const fc = (id: string, totalLocal: number, extra: Partial<ComprobanteVenta> = {}): ComprobanteVenta => ({ id, tipo: 'FC', fecha: '2027-01-05', vencimiento: '2027-02-04', moneda: 'USD', totalMoneda: totalLocal / 1500, totalLocal, aplicaA: null, anulado: false, ...extra });
 const HOY = '2027-01-20';
@@ -78,5 +78,15 @@ describe('cobranza proyectada', () => {
   });
   it('sumarDias cruza meses y años', () => {
     expect(sumarDias('2026-12-20', 15)).toBe('2027-01-04');
+  });
+});
+
+describe('cobro de facturas en dólares', () => {
+  it('lo pendiente en dólares sigue al saldo y se cobra al TC del día anterior al pago', () => {
+    const [f] = facturasConSaldo([fc('f1', 150000, { totalMoneda: 100 })], [{ comprobanteId: 'f1', importe: 75000, fecha: HOY }], HOY);
+    expect(pendienteEnMoneda(f).toNumber()).toBe(50);
+    expect(importeAlCobrar(pendienteEnMoneda(f), 1520.5).toNumber()).toBe(76025);
+    const [saldada] = facturasConSaldo([fc('f2', 150000)], [{ comprobanteId: 'f2', importe: 150000, fecha: HOY }], HOY);
+    expect(pendienteEnMoneda(saldada).toNumber()).toBe(0);
   });
 });

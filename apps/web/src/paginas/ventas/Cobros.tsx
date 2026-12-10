@@ -7,7 +7,7 @@ import { useSesion } from '../../lib/sesion';
 import { type Cliente, ESTADO_FACTURA, type EstadoFactura } from '../../lib/ventas';
 
 interface Cobro { id: string; clienteId: string; cliente: string; numero: string | null; fecha: string; formaPago: string; cuenta: string | null; recibido: string; retIva: string; retGanancias: string; retSuss: string; retIibb: string; anulado: boolean; aplicaciones: { comprobanteId: string; numero: string; importe: string }[] }
-interface CuentaCorriente { facturasAbiertas: { id: string; numero: string; fecha: string; vencimiento: string | null; saldo: string; estado: EstadoFactura }[] }
+interface CuentaCorriente { facturasAbiertas: { id: string; numero: string; fecha: string; vencimiento: string | null; saldo: string; estado: EstadoFactura; moneda: string; pendienteMoneda: string }[] }
 
 const retenciones = (c: Cobro) => Number(c.retIva) + Number(c.retGanancias) + Number(c.retSuss) + Number(c.retIibb);
 
@@ -72,6 +72,17 @@ function FormCobro({ alListo }: { alListo: () => void }) {
   const cancela = n(d.recibido) + n(d.retIva) + n(d.retGanancias) + n(d.retSuss) + n(d.retIibb);
   const aplicado = Object.values(aplic).reduce((a, v) => a + n(v), 0);
   const abiertas = useMemo(() => (cc.data?.facturasAbiertas ?? []).filter((f) => Number(f.saldo) > 0), [cc.data]);
+  // Se factura en dólares y el cliente paga en pesos al BNA vendedor del día anterior al pago
+  const diaAnterior = useMemo(() => {
+    const f = new Date(`${d.fecha}T12:00:00Z`);
+    f.setUTCDate(f.getUTCDate() - 1);
+    return f.toISOString().slice(0, 10);
+  }, [d.fecha]);
+  const enDolares = abiertas.some((f) => f.moneda === 'USD');
+  const tc = useQuery({ queryKey: ['tc-vigente', 'USD', 'ARS', diaAnterior], enabled: enDolares && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha), queryFn: () => api<{ valor: string; fecha: string } | null>(`/tipo-cambio/vigente?moneda=USD&monedaBase=ARS&tipo=BNA_VENDEDOR&fecha=${diaAnterior}`) });
+  const tcValor = tc.data ? Number(tc.data.valor) : null;
+  const esperado = (f: CuentaCorriente['facturasAbiertas'][number]) => (f.moneda === 'USD' && tcValor ? Math.round(Number(f.pendienteMoneda) * tcValor * 100) / 100 : Number(f.saldo));
+  const totalEsperado = abiertas.reduce((a, f) => a + esperado(f), 0);
 
   /** Reparte lo que cancela el cobro entre las facturas abiertas, de la más vieja a la más nueva. */
   const repartir = () => {
@@ -127,19 +138,27 @@ function FormCobro({ alListo }: { alListo: () => void }) {
         <section>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-medium">Aplicar a facturas</h3>
-            {abiertas.length > 0 && cancela > 0 && <button type="button" onClick={repartir} className="text-sm text-tinta hover:underline">Repartir automáticamente</button>}
+            <span className="flex gap-4">
+              {abiertas.length > 0 && <button type="button" onClick={() => setAplic(Object.fromEntries(abiertas.map((f) => [f.id, esperado(f).toFixed(2)])))} className="text-sm text-tinta hover:underline">Cobrar todo al TC del día anterior</button>}
+              {abiertas.length > 0 && cancela > 0 && <button type="button" onClick={repartir} className="text-sm text-tinta hover:underline">Repartir lo cobrado</button>}
+            </span>
           </div>
           {abiertas.length ? (
             <ul className="divide-y divide-linea rounded border border-linea text-sm">
               {abiertas.map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-1.5">
                   <span>{f.numero} <span className="text-texto-suave">· {fecha(f.fecha)}</span> <Insignia tono={ESTADO_FACTURA[f.estado].tono}>{ESTADO_FACTURA[f.estado].texto}</Insignia></span>
-                  <span className="flex items-center gap-2"><span className="text-xs text-texto-suave tabular-nums">saldo {numero(f.saldo)}</span><Entrada className="w-32 text-right" inputMode="decimal" value={aplic[f.id] ?? ''} onChange={(e) => setAplic({ ...aplic, [f.id]: e.target.value })} aria-label={`Aplicar a ${f.numero}`} /></span>
+                  <span className="flex items-center gap-2"><span className="text-right text-xs text-texto-suave tabular-nums">{f.moneda === 'USD' ? <>USD {numero(f.pendienteMoneda)}{tcValor && <> × {numero(tcValor)} = <b className="text-texto">$ {numero(esperado(f))}</b></>}</> : <>saldo {numero(f.saldo)}</>}</span><Entrada className="w-32 text-right" inputMode="decimal" value={aplic[f.id] ?? ''} onChange={(e) => setAplic({ ...aplic, [f.id]: e.target.value })} aria-label={`Aplicar a ${f.numero}`} /></span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="text-sm text-texto-suave">Este cliente no tiene facturas con saldo.</p>
+          )}
+          {enDolares && (
+            <p className="mt-2 text-xs text-texto-suave">
+              {tc.data ? <>A cobrar en total: <b>$ {numero(totalEsperado)}</b> (BNA vendedor del {fecha(tc.data.fecha)}, día anterior al pago). Lo que cobres de más queda como diferencia de cambio para emitir la nota de débito.</> : 'No hay cotización BNA cargada para el día anterior al pago: cargala en Tipo de cambio.'}
+            </p>
           )}
         </section>
       )}

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { cobranzaProyectada, estadoCuota, facturasConSaldo, type FacturaConSaldo, PRIORIDAD_CUOTA, sumarDias, totalCancelado } from '@octupus/dominio';
+import { cobranzaProyectada, estadoCuota, facturasConSaldo, type FacturaConSaldo, pendienteEnMoneda, PRIORIDAD_CUOTA, sumarDias, totalCancelado } from '@octupus/dominio';
 import Decimal from 'decimal.js';
 import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
@@ -134,7 +134,7 @@ export class VentasService {
     movs.sort((a, b) => a.fecha.localeCompare(b.fecha) || b.debe - a.debe);
     let saldo = 0;
     const filas = movs.map((m) => ({ ...m, saldo: (saldo = Math.round((saldo + m.debe - m.haber) * 100) / 100) }));
-    return { cliente: cli, movimientos: filas, saldo, facturasAbiertas: f.facturas.filter((x) => x.factura && f.comprobantes.find((c) => c.id === x.factura.id)?.clienteId === clienteId && ['a_cobrar', 'vencida', 'saldo_pendiente', 'falta_nd'].includes(x.estado)).map((x) => ({ id: x.factura.id, numero: f.comprobantes.find((c) => c.id === x.factura.id)!.numero, fecha: x.factura.fecha, vencimiento: x.factura.vencimiento, saldo: x.saldo.toFixed(2), estado: x.estado })) };
+    return { cliente: cli, movimientos: filas, saldo, facturasAbiertas: f.facturas.filter((x) => x.factura && f.comprobantes.find((c) => c.id === x.factura.id)?.clienteId === clienteId && ['a_cobrar', 'vencida', 'saldo_pendiente', 'falta_nd'].includes(x.estado)).map((x) => ({ id: x.factura.id, numero: f.comprobantes.find((c) => c.id === x.factura.id)!.numero, fecha: x.factura.fecha, vencimiento: x.factura.vencimiento, saldo: x.saldo.toFixed(2), estado: x.estado, moneda: x.factura.moneda, pendienteMoneda: pendienteEnMoneda(x).toFixed(2) })) };
   }
 
   async proyectada(sociedadId: string | undefined) {
