@@ -1,51 +1,31 @@
-# Despliegue en AWS
+# Despliegue en AWS (Lightsail)
 
-Una sola cuenta de AWS (la de info@octupuscloud.com), sin AWS Organizations: unir la cuenta a una organización hace perder los créditos gratuitos. Región principal N. Virginia (us-east-1) y de respaldo Ohio (us-east-2). Costos en `costos.md`.
+Cuenta 831738147571 (info@octupuscloud.com), plan Paid. Tope de 10 USD por mes (ver `costos.md`).
+
+## Ya hecho (09/12/2026)
+- `infra/scripts/configurar-cuenta.sh` en CloudShell: presupuesto, avisos, freno y rol `octupus-github-despliegue` para GitHub (OIDC, sin claves).
 
 ## Una sola vez
+1. **Rama `main`** en GitHub, creada desde `feat/base-plataforma`, como rama por defecto y protegida.
+2. **Entornos en GitHub** (Settings → Environments): `desarrollo` y `produccion` (este con revisores obligatorios). En la configuración del repo, variable `AWS_ROL_DESPLIEGUE` = `arn:aws:iam::831738147571:role/octupus-github-despliegue`.
+3. **Servidores**: correr el flujo **Infraestructura** (Actions → Infraestructura → Run workflow) y aprobarlo. Crea los dos servidores, sus IPs fijas, el firewall, los secretos, el repositorio de imágenes y los avisos. Al terminar muestra las dos direcciones provisorias.
+4. **Confirmar el email de SNS** que llega a juanignacio@octupus.com (avisos de caída).
+5. **Primera publicación**: crear el tag `v2027.01.0` sobre `main` (o correr **Desplegar** a mano). Producción va al principal; desarrollo, al respaldo.
+6. **Primer administrador** (Systems Manager → Fleet Manager → octupus-principal → Run command, o desde CloudShell):
+   ```bash
+   aws ssm send-command --document-name AWS-RunShellScript --targets Key=tag:Rol,Values=principal \
+     --parameters commands='["cd /opt/octupus && docker compose exec -T -e SEED_ADMIN_EMAIL=persona@octupus.com app node api/dist/db/semilla.js"]'
+   ```
+   La clave temporal aparece en la salida del comando.
 
-1. **Usuario para desplegar.** Con el usuario raíz solo se activa el MFA y se crea un usuario administrador en IAM Identity Center (o un usuario IAM con MFA). Después no se usa más la cuenta raíz.
-2. **Preparar CDK y lo global** (desde una terminal con AWS CLI y ese usuario):
-   ```bash
-   cd infra && pnpm install
-   npx cdk bootstrap aws://CUENTA/us-east-1 aws://CUENTA/us-east-2
-   npx cdk deploy Octupus-Global Octupus-Respaldo
-   ```
-   Anotar los outputs `RolDespliegueArn` y `RepositorioImagenes`.
-3. **Secretos de la app** en Parameter Store (SecureString). Para producción, crearlos también en us-east-2 **con los mismos valores**: si `MFA_ENCRYPTION_KEY` difiere, nadie puede entrar después de una recuperación.
-   ```bash
-   for E in desarrollo produccion; do
-     aws ssm put-parameter --type SecureString --name /octupus/$E/SESSION_SECRET --value "$(openssl rand -hex 32)"
-     aws ssm put-parameter --type SecureString --name /octupus/$E/MFA_ENCRYPTION_KEY --value "$(openssl rand -base64 32)"
-     aws ssm put-parameter --type String --name /octupus/$E/MAIL_FROM --value "gestion@octupuscloud.com"
-     aws ssm put-parameter --type String --name /octupus/$E/version --value "inicial"
-   done
-   aws ssm put-parameter --type String --name /octupus/desarrollo/ZONA_DNS --value <id de la zona octupuscloud.com en Route 53>
-   ```
-4. **Variables en GitHub** (Settings → Environments): crear `desarrollo` y `produccion` (este con revisores obligatorios). En cada uno: `AWS_ROL_DESPLIEGUE`, `AWS_REGION=us-east-1`, `ECR_REPOSITORIO` y `ENTORNO` (`desarrollo` o `produccion`).
-5. **Primera imagen**: mergear a `main` (o correr el flujo "Desplegar" a mano) para que haya una imagen en ECR.
-6. **Entornos**:
-   ```bash
-   npx cdk deploy Octupus-Desarrollo
-   npx cdk deploy Octupus-Produccion
-   npx cdk deploy Octupus-Global -c ipProduccion=<output IpServidor> -c emailAlertas=<email>
-   ```
-   El último paso crea el registro DNS de `gestion.octupuscloud.com`, el chequeo de salud y el aviso por email si la app deja de responder.
-7. **Primer administrador** (Session Manager al servidor de producción):
-   ```bash
-   cd /opt/octupus && docker compose exec -e SEED_ADMIN_EMAIL=persona@octupuscloud.com app node api/dist/db/semilla.js
-   ```
+## Dominio propio
+Mientras no se delegue el dominio, la app responde en direcciones provisorias del tipo `3-4-5-6.sslip.io` (con HTTPS). Para usar `gestion.octupuscloud.com`:
+1. Crear la zona en Lightsail: `aws lightsail create-domain --region us-east-1 --domain-name gestion.octupuscloud.com`.
+2. En el proveedor del dominio octupuscloud.com, agregar registros **NS** para `gestion` apuntando a los 4 servidores de nombres que muestra Lightsail.
+3. Crear los registros A de `gestion.octupuscloud.com` (IP del principal) y `dev.gestion.octupuscloud.com` (IP del respaldo).
+4. Actualizar los parámetros `/octupus/produccion/dominio`, `/octupus/desarrollo/dominio` y `/octupus/zona-dns` (= `gestion.octupuscloud.com`) y volver a publicar. Desde ahí el vigía cambia el DNS solo si cae el principal.
 
 ## Cada versión
-
-- Merge a `main` → se despliega solo en desarrollo (si el servidor de desarrollo está prendido).
-- Tag `vAAAA.MM.N` (por ejemplo `v2027.01.1`) → espera aprobación en GitHub y despliega producción.
+- Merge a `main` → desarrollo (servidor de respaldo).
+- Tag `vAAAA.MM.N` → espera aprobación y publica producción (servidor principal).
 - Las migraciones de la base se aplican solas al arrancar la app.
-
-## Volver a una versión anterior
-
-```bash
-aws ssm put-parameter --name /octupus/produccion/version --type String --overwrite --value <tag anterior>
-aws ssm send-command --document-name AWS-RunShellScript --targets Key=tag:App,Values=octupus-produccion --parameters commands="/opt/octupus/actualizar.sh"
-```
-Si la versión nueva traía una migración, revisar antes que la anterior sea compatible con el esquema nuevo.

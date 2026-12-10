@@ -1,0 +1,9 @@
+{$DOMINIO_DEV} {
+	encode gzip
+	reverse_proxy app-desarrollo:3000
+}
+# Solo responde cuando este servidor fue promovido (app-produccion corriendo)
+{$DOMINIO} {
+	encode gzip
+	reverse_proxy app-produccion:3000
+}

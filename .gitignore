@@ -9,4 +9,3 @@ coverage/
 apps/web/dist/
 playwright-report/
 test-results/
-infra/cdk.out/

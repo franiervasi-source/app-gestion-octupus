@@ -1,27 +1,29 @@
-# Si cae la región principal
+# Si cae el servidor principal
 
-Objetivo: volver a operar en unos 45 minutos, con una pérdida máxima de 5 minutos de datos.
+## Automático
+El vigía del servidor de respaldo chequea `https://<dominio>/api/salud` del principal cada 30 segundos. Si falla 6 veces seguidas (3 minutos):
+1. Promueve la réplica: la base del respaldo pasa a aceptar escrituras.
+2. Levanta la app de producción en el respaldo.
+3. Cambia el DNS del dominio a la IP del respaldo (si el dominio está en Lightsail; con la dirección provisoria hay que avisar a los usuarios la dirección del respaldo).
+4. Manda un email a juanignacio@octupus.com.
 
-La región de respaldo (Ohio, us-east-2) está en frío: ahí solo hay copias. AWS copia en forma continua los respaldos de la base (con restauración al segundo), los archivos de S3 y las imágenes de la app. El servidor y la base se crean recién cuando hacen falta, así que no cuestan nada mientras tanto.
+Si el principal vuelve, su cerco ve que el dominio ya no le apunta y apaga su app y su base, para que nunca escriban los dos a la vez.
 
-## Pasos
+Datos: se pierde a lo sumo lo que no llegó a viajar al respaldo antes de la caída (en general, nada; como máximo los últimos segundos).
 
-1. **Confirmar la caída.** Llega el email "Octupus: la app no responde" y `https://gestion.octupuscloud.com/api/salud` no contesta. Revisar el AWS Health Dashboard para ver si es una caída de la región.
-2. **Copiar los secretos a Ohio**, si no se hizo al instalar (ver despliegue.md, paso 3).
-3. **Crear la base y el servidor en Ohio** con los valores que dejó el despliegue de producción (outputs `ArnRespaldosCopiados` y `ArnSecretoBase`):
-   ```bash
-   cd infra
-   npx cdk deploy Octupus-Recuperacion -c arnRespaldos=<ArnRespaldosCopiados> -c arnSecretoDb=<ArnSecretoBase con región us-east-2>
-   ```
-   La base se restaura al último segundo disponible (unos 20 a 30 minutos). El servidor baja la app y arranca solo.
-4. **Apuntar el DNS** a la IP nueva (output `IpServidor` de Octupus-Recuperacion):
-   ```bash
-   npx cdk deploy Octupus-Global -c ipProduccion=<IP nueva>
-   ```
-5. **Verificar**: ingresar, revisar el último movimiento cargado y avisar al equipo que lo cargado en los 5 minutos previos a la caída puede faltar.
-6. **Volver a la normalidad** cuando la región principal esté de nuevo en pie: planificar la vuelta fuera del horario de trabajo (respaldo de la base de Ohio, restauración en N. Virginia y DNS).
+## Volver a tener dos servidores
+Con el respaldo funcionando como principal, planificar fuera de horario:
+1. Borrar el servidor caído y crear uno nuevo con el flujo Infraestructura, intercambiando los roles (el viejo respaldo pasa a ser el principal).
+2. Publicar de nuevo: el servidor nuevo arma su réplica solo.
 
-Este procedimiento se prueba una vez por trimestre, y acá se anota cuánto tardó cada paso.
+## Restaurar a un momento (error humano)
+En el servidor de respaldo (Run command):
+```bash
+docker compose -f /opt/octupus/compose.yml exec -T receptor-wal bash /scripts/restaurar-a-momento.sh "2027-03-15 14:05:00+00" /respaldos/restaurada
+```
+Deja una base restaurada al segundo pedido en `/opt/octupus/respaldos/restaurada`, para levantarla aparte y recuperar los datos. La base en uso no se toca.
+
+Este procedimiento se prueba una vez por trimestre.
 
 | Fecha del simulacro | Tiempo total | Observaciones |
 | --- | --- | --- |

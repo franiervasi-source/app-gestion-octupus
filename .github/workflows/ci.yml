@@ -43,6 +43,19 @@ jobs:
         working-directory: apps/api
         run: npx drizzle-kit generate --name chequeo && git diff --exit-code src/db/migraciones || (echo "::error::El esquema cambió y falta la migración. Corré pnpm db:generate." && exit 1)
 
+  servidores:
+    name: Scripts de servidor (réplica, respaldos, vigía)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shellcheck
+        run: shellcheck -S warning infra/lightsail/*.sh infra/lightsail/servidor/*.sh infra/lightsail/servidor/scripts/*.sh infra/lightsail/servidor/postgres/*.sh infra/scripts/*.sh
+      - name: Réplica, archivo de WAL, restauración a un momento y promoción (PostgreSQL 16 real)
+        run: |
+          sudo apt-get install -y -qq postgresql-16 >/dev/null
+          sudo chmod -R a+rX "$GITHUB_WORKSPACE"
+          sudo -u postgres bash infra/lightsail/test/prueba-base.sh
+
   imagen:
     name: Imagen Docker
     runs-on: ubuntu-latest

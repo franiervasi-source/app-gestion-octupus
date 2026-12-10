@@ -1,0 +1,39 @@
+# Servidor principal: app de producción + PostgreSQL principal + Caddy (HTTPS).
+services:
+  db:
+    image: postgres:16
+    command: ["postgres", "-c", "config_file=/etc/postgresql/principal.conf", "-c", "hba_file=/var/lib/postgresql/data/pg_hba.conf"]
+    environment:
+      POSTGRES_USER: octupus
+      POSTGRES_DB: octupus
+      POSTGRES_PASSWORD: ${DB_CLAVE}
+      REPLICADOR_CLAVE: ${REPLICADOR_CLAVE}
+      IP_RESPALDO: ${IP_RESPALDO}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./servidor/postgres/principal.conf:/etc/postgresql/principal.conf:ro
+      - ./servidor/postgres/iniciar-principal.sh:/docker-entrypoint-initdb.d/10-replicador.sh:ro
+      - ./tls:/var/lib/postgresql/tls:ro
+    ports: ["5432:5432"]          # el firewall de Lightsail solo deja entrar a la IP del respaldo
+    shm_size: 64mb
+    restart: always
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "octupus"], interval: 10s }
+  app:
+    image: ${IMAGEN}
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://octupus:${DB_CLAVE}@db:5432/octupus
+      SESSION_SECRET: ${SESSION_SECRET}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY}
+      WEB_ORIGIN: https://${DOMINIO}
+      APP_VERSION: ${VERSION}
+      NODE_OPTIONS: --max-old-space-size=160
+    depends_on: { db: { condition: service_healthy } }
+    restart: always
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment: { DOMINIO: "${DOMINIO}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    restart: always
+volumes: { pg: {}, caddy: {} }

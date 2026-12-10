@@ -1,0 +1,20 @@
+name: Infraestructura
+
+# Crea o completa los servidores en Lightsail (infra/lightsail/aprovisionar.sh). Se corre a mano y pide aprobación.
+on: workflow_dispatch
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  aprovisionar:
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROL_DESPLIEGUE }}
+          aws-region: us-east-1
+      - run: bash infra/lightsail/aprovisionar.sh

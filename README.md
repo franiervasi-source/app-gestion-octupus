@@ -47,7 +47,7 @@ Con Docker: `docker compose up` levanta la base y la app en http://localhost:300
 | `pnpm typecheck` | Chequeo de tipos de todo el repo |
 | `pnpm build` | Compila todo |
 | `pnpm --filter @octupus/api db:generate` | Genera la migración después de cambiar `apps/api/src/db/esquema.ts` |
-| `pnpm --filter @octupus/infra synth` | Genera las plantillas de AWS |
+| `sudo -u postgres bash infra/lightsail/test/prueba-base.sh` | Prueba réplica, respaldos, restauración y promoción con PostgreSQL real |
 
 ## Estructura
 
@@ -55,7 +55,7 @@ Con Docker: `docker compose up` levanta la base y la app en http://localhost:300
 apps/api/          Backend NestJS. Un módulo por carpeta en src/modulos/
 apps/web/          Frontend React. Mismas carpetas de módulos en src/paginas/
 packages/dominio/  Cálculos de negocio puros con tests (costo hora, tipo de cambio, cascada)
-infra/             AWS CDK: red, servidor, PostgreSQL con respaldo copiado a otra región, S3, DNS y aviso de caída
+infra/             Lightsail: dos servidores (principal y respaldo), réplica en vivo, respaldos, vigía; scripts probados en la CI
 docs/              Decisiones (adr/), reglas de negocio, manual de usuario y runbooks
 ```
 

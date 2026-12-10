@@ -1,38 +1,67 @@
 name: Desplegar
 
-# Desarrollo: cada merge a main. Producción: al publicar un tag v*, con aprobación manual
-# (configurar el environment "produccion" en GitHub con revisores obligatorios).
+# Desarrollo: cada merge a main. Producción: al publicar un tag v* (environment "produccion" con aprobación).
+# GitHub entra a AWS con OIDC (rol octupus-github-despliegue): no hay claves guardadas.
 on:
   push:
     branches: [main]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  id-token: write # acceso a AWS por OIDC, sin claves guardadas
+  id-token: write
   contents: read
+
+concurrency: desplegar
 
 jobs:
   desplegar:
     runs-on: ubuntu-latest
     environment: ${{ startsWith(github.ref, 'refs/tags/') && 'produccion' || 'desarrollo' }}
+    env:
+      AWS_REGION: us-east-1
+      ENTORNO: ${{ startsWith(github.ref, 'refs/tags/') && 'produccion' || 'desarrollo' }}
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROL_DESPLIEGUE }}
-          aws-region: ${{ vars.AWS_REGION }}
-      - name: Construir y subir la imagen a ECR
+          aws-region: us-east-1
+      - name: Construir y subir la imagen
         id: imagen
         run: |
-          REPO=${{ vars.ECR_REPOSITORIO }}
+          REPO=$(aws ssm get-parameter --name /octupus/ecr --query Parameter.Value --output text)
           TAG=${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}
           aws ecr get-login-password | docker login --username AWS --password-stdin ${REPO%%/*}
           docker build --build-arg APP_VERSION=$TAG -t $REPO:$TAG .
-          docker push $REPO:$TAG
+          docker push -q $REPO:$TAG
+          echo "repo=$REPO" >> $GITHUB_OUTPUT
           echo "tag=$TAG" >> $GITHUB_OUTPUT
+      - name: Publicar la versión
+        run: |
+          aws ssm put-parameter --name /octupus/$ENTORNO/version --type String --overwrite --value ${{ steps.imagen.outputs.tag }}
+          # La primera publicación de producción también fija la versión de desarrollo si todavía no tiene una
+          if [ "$(aws ssm get-parameter --name /octupus/desarrollo/version --query Parameter.Value --output text)" = inicial ]; then
+            aws ssm put-parameter --name /octupus/desarrollo/version --type String --overwrite --value ${{ steps.imagen.outputs.tag }}
+          fi
       - name: Actualizar los servidores
         run: |
-          aws ssm put-parameter --name /octupus/${{ vars.ENTORNO }}/version --type String --overwrite --value ${{ steps.imagen.outputs.tag }}
-          aws ssm send-command --document-name AWS-RunShellScript \
-            --targets Key=tag:App,Values=octupus-${{ vars.ENTORNO }} \
-            --parameters commands="/opt/octupus/actualizar.sh"
+          REPO=${{ steps.imagen.outputs.repo }}; TAG=$(aws ssm get-parameter --name /octupus/produccion/version --query Parameter.Value --output text)
+          [ "$TAG" = inicial ] && TAG=${{ steps.imagen.outputs.tag }}
+          # Producción solo actualiza el principal; desarrollo solo el respaldo
+          ROL=$([ "$ENTORNO" = produccion ] && echo principal || echo respaldo)
+          ID=$(aws ssm send-command --document-name AWS-RunShellScript --targets Key=tag:Rol,Values=$ROL \
+            --comment "Publicar ${{ steps.imagen.outputs.tag }}" --timeout-seconds 900 \
+            --parameters commands="[\"set -e\",\"cd /opt/octupus\",\"aws ecr get-login-password --region us-east-1 | docker login -u AWS --password-stdin ${REPO%%/*}\",\"docker pull -q $REPO:$TAG\",\"docker rm -f extraer || true\",\"docker create --name extraer $REPO:$TAG\",\"rm -rf servidor && docker cp extraer:/app/servidor ./servidor && docker rm extraer\",\"bash servidor/actualizar.sh\"]" \
+            --query Command.CommandId --output text)
+          for i in $(seq 1 60); do
+            E=$(aws ssm list-commands --command-id $ID --query 'Commands[0].Status' --output text)
+            [ "$E" = Success ] && echo "Servidor actualizado" && exit 0
+            case $E in Failed|Cancelled|TimedOut) aws ssm list-command-invocations --command-id $ID --details --query 'CommandInvocations[].CommandPlugins[].Output' --output text; exit 1;; esac
+            sleep 10
+          done
+          exit 1
+      - name: Verificar
+        run: |
+          D=$(aws ssm get-parameter --name /octupus/$ENTORNO/dominio --query Parameter.Value --output text)
+          for i in $(seq 1 30); do curl -fsS https://$D/api/salud && exit 0; sleep 10; done; exit 1

@@ -1,0 +1,68 @@
+# Servidor de respaldo: réplica en vivo + archivo continuo de cambios + copia diaria + entorno de desarrollo.
+# La app de producción (perfil "promovido") solo arranca si el vigía promueve este servidor.
+x-pg-cliente: &pg-cliente
+  image: postgres:16
+  user: postgres
+  environment: &pg-env
+    PRINCIPAL_HOST: ${IP_PRINCIPAL}
+    REPLICADOR_CLAVE: ${REPLICADOR_CLAVE}
+    DIR_RESPALDOS: /respaldos
+  volumes: ["./servidor/scripts:/scripts:ro", "./respaldos:/respaldos"]
+  restart: always
+services:
+  replica:
+    image: postgres:16
+    user: postgres
+    entrypoint: ["bash", "-c", "PGDATA=/var/lib/postgresql/data/pgdata bash /scripts/iniciar-replica.sh && exec postgres -D /var/lib/postgresql/data/pgdata -c config_file=/etc/postgresql/principal.conf"]
+    environment: *pg-env
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./servidor/scripts:/scripts:ro
+      - ./servidor/postgres/principal.conf:/etc/postgresql/principal.conf:ro
+      - ./tls:/var/lib/postgresql/tls:ro
+    shm_size: 64mb
+    restart: always
+  receptor-wal:
+    <<: *pg-cliente
+    entrypoint: ["bash", "/scripts/recibir-wal.sh"]
+  respaldo-diario:
+    <<: *pg-cliente
+    # Una copia completa por día, a las 06:00 UTC (03:00 en Buenos Aires)
+    entrypoint: ["bash", "-c", "while true; do sleep $$(( ( $$(date -d 'tomorrow 06:00' +%s) - $$(date +%s) ) % 86400 )); bash /scripts/respaldo-base.sh; done"]
+  app-produccion:
+    image: ${IMAGEN}
+    profiles: ["promovido"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://octupus:${DB_CLAVE}@replica:5432/octupus
+      SESSION_SECRET: ${SESSION_SECRET}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY}
+      WEB_ORIGIN: https://${DOMINIO}
+      APP_VERSION: ${VERSION}
+      NODE_OPTIONS: --max-old-space-size=160
+    restart: always
+  db-desarrollo:
+    image: postgres:16
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=15"]
+    environment: { POSTGRES_USER: octupus, POSTGRES_DB: octupus, POSTGRES_PASSWORD: "${DB_CLAVE_DEV}" }
+    volumes: ["pg-dev:/var/lib/postgresql/data"]
+    restart: always
+  app-desarrollo:
+    image: ${IMAGEN_DEV}
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://octupus:${DB_CLAVE_DEV}@db-desarrollo:5432/octupus
+      SESSION_SECRET: ${SESSION_SECRET_DEV}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY_DEV}
+      WEB_ORIGIN: https://${DOMINIO_DEV}
+      APP_VERSION: ${VERSION_DEV}
+      NODE_OPTIONS: --max-old-space-size=128
+    depends_on: [db-desarrollo]
+    restart: always
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment: { DOMINIO: "${DOMINIO}", DOMINIO_DEV: "${DOMINIO_DEV}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    restart: always
+volumes: { pg: {}, pg-dev: {}, caddy: {} }
