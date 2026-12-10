@@ -2,6 +2,8 @@
 # Actualiza este servidor a la versión publicada. Lo corre GitHub (por SSM) en cada publicación,
 # y también el arranque del servidor. Sirve para los dos roles: principal y respaldo.
 set -euo pipefail
+# Systems Manager corre los comandos con umask 077: sin esto los archivos que leen los contenedores quedan solo para root
+umask 022
 ROL=$(cat /etc/octupus/rol)                 # principal | respaldo
 AWS_REGION=$(cat /etc/octupus/region-parametros); export AWS_REGION
 cd /opt/octupus
@@ -41,8 +43,9 @@ ENV
 # Certificado propio para cifrar la replicación entre los dos servidores
 if [ ! -f tls/servidor.key ]; then
   mkdir -p tls && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=octupus-db" -keyout tls/servidor.key -out tls/servidor.crt 2>/dev/null
-  chown 999:999 tls/* && chmod 600 tls/servidor.key
 fi
+# PostgreSQL (usuario 999 en la imagen oficial) tiene que poder entrar a la carpeta y leer el certificado
+chown -R 999:999 tls && chmod 755 tls && chmod 644 tls/servidor.crt && chmod 600 tls/servidor.key
 
 cp "servidor/compose.$ROL.yml" compose.yml
 cp "servidor/Caddyfile.$ROL" Caddyfile
