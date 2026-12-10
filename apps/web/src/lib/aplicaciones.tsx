@@ -23,8 +23,11 @@ export const GRUPOS: Aplicacion['grupo'][] = ['Gestión', 'Ventas y clientes', '
 export const APLICACIONES: Aplicacion[] = [
   { id: 'tablero', nombre: 'Tablero de gestión', descripcion: 'EERR, plan vs. real y flujo de caja', ruta: '/m/gestion', grupo: 'Gestión', permiso: 'gestion:ver', modulo: 'gestion', icono: 'grafico' },
   { id: 'accionistas', nombre: 'Vista de accionistas', descripcion: 'Indicadores clave en una pantalla', ruta: '/m/gestion', grupo: 'Gestión', permiso: 'gestion:ver', modulo: 'gestion', icono: 'presentacion' },
-  { id: 'ventas', nombre: 'Facturación', descripcion: 'Comprobantes emitidos y líneas de negocio', ruta: '/m/ventas', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'factura' },
-  { id: 'cobranzas', nombre: 'Cobranzas y cuenta corriente', descripcion: 'Recibos, retenciones y diferencia de cambio', ruta: '/m/ventas', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'cobro' },
+  { id: 'ventas', nombre: 'Plan de facturación', descripcion: 'Qué facturar cada mes y en qué quedó', ruta: '/ventas', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'factura' },
+  { id: 'comprobantes', nombre: 'Comprobantes', descripcion: 'Facturas, notas de crédito y débito', ruta: '/ventas/comprobantes', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'factura' },
+  { id: 'cobranzas', nombre: 'Cobros y cuenta corriente', descripcion: 'Recibos, retenciones y diferencia de cambio', ruta: '/ventas/cobros', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'cobro' },
+  { id: 'proyectada', nombre: 'Cobranza proyectada', descripcion: 'Cuándo entra la plata', ruta: '/ventas/proyectada', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'grafico' },
+  { id: 'clientes', nombre: 'Clientes', descripcion: 'Datos fiscales y plazos de pago', ruta: '/ventas/clientes', grupo: 'Ventas y clientes', permiso: 'ventas:ver', modulo: 'ventas', icono: 'personas' },
   { id: 'contratos', nombre: 'Órdenes de compra', descripcion: 'Cartera vigente y renovaciones', ruta: '/m/contratos', grupo: 'Ventas y clientes', permiso: 'contratos:ver', modulo: 'contratos', icono: 'contrato' },
   { id: 'comercial', nombre: 'Oportunidades', descripcion: 'Pipeline, forecast y cotizador', ruta: '/m/comercial', grupo: 'Ventas y clientes', permiso: 'comercial:ver', modulo: 'comercial', icono: 'objetivo' },
   { id: 'caja', nombre: 'Caja y bancos', descripcion: 'Movimientos y conciliación bancaria', ruta: '/m/caja', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'banco' },
@@ -68,4 +71,6 @@ export const ICONOS = {
   historial: trazo(<><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 8v4l3 2" /></>),
 };
 
-export const aplicacionDeRuta = (ruta: string) => APLICACIONES.find((a) => a.ruta === ruta || (a.ruta !== '/' && ruta.startsWith(a.ruta)));
+/** La aplicación de una ruta: la de ruta exacta o, si no hay, la de prefijo más largo. */
+export const aplicacionDeRuta = (ruta: string) =>
+  APLICACIONES.find((a) => a.ruta === ruta) ?? APLICACIONES.filter((a) => a.ruta !== '/' && ruta.startsWith(a.ruta)).sort((a, b) => b.ruta.length - a.ruta.length)[0];

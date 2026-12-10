@@ -1,0 +1,40 @@
+# Ventas y cobranzas
+
+Reemplaza al Tablero de facturación. Se entra desde el inicio con **Plan de facturación**, **Comprobantes**, **Cobros y cuenta corriente**, **Cobranza proyectada** o **Clientes**.
+
+## Plan de facturación
+Una fila por cliente y servicio y una columna por mes. Cada celda es una cuota, con su color:
+
+| Color | Significa |
+| --- | --- |
+| Rojo | Facturada y vencida |
+| Naranja | Pendiente de facturar (el mes ya llegó) |
+| Violeta | Facturada, a cobrar |
+| Blanco | Por facturar (mes futuro) |
+| Verde | Cobrada |
+
+Los recuadros de arriba suman cada estado; tocar uno filtra la grilla. Con ‹ y › se ven otros meses.
+
+**Importar el Gantt**: botón *Importar Gantt* y elegir el Excel. Crea los clientes y servicios nuevos y actualiza los montos. Se puede repetir cada vez que cambie el Excel: no duplica.
+
+**Tocar una celda** muestra sus facturas y permite registrar la factura de esa cuota, asignarle una ya cargada, quitarla o cambiar el monto.
+
+Arriba aparecen avisos cuando hay algo que resolver: facturas cobradas con diferencia de cambio sin nota de débito, cobros parciales o facturas sin cuota.
+
+## Comprobantes
+Facturas, notas de crédito y de débito con su saldo y estado. *Nuevo comprobante* pide cliente, número, fecha, moneda e importes; en dólares propone el tipo de cambio BNA del día anterior. El vencimiento, si se deja vacío, es la fecha más el plazo de pago del cliente. Una nota de crédito o débito indica a qué factura ajusta. Anular un comprobante requiere el permiso *Aprobar y cerrar*.
+
+## Cobros
+*Registrar cobro*: cliente, fecha, lo que entró al banco y las retenciones. Abajo se listan las facturas con saldo para aplicar el cobro; *Repartir automáticamente* lo distribuye de la más vieja a la más nueva. Si entró más que lo facturado (subió el dólar), la factura queda "Falta ND por diferencia de cambio" hasta que se cargue la nota de débito.
+
+## Cuenta corriente
+Todos los movimientos de un cliente en pesos con el saldo acumulado.
+
+## Cobranza proyectada
+Cuándo debería entrar la plata, por mes: facturas con saldo a su vencimiento y cuotas sin facturar según el plazo de pago del cliente. Lo atrasado aparece primero.
+
+## Retenciones sufridas
+Las retenciones de los cobros entre dos fechas, con CUIT del cliente. *Descargar para el contador* genera un archivo que se abre en Excel.
+
+## Clientes
+Datos fiscales, plazo de pago, moneda de facturación y servicios de cada cliente.

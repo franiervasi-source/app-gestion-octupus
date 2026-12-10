@@ -42,3 +42,9 @@ export function tienePermiso(u: UsuarioSesion, permiso: string, sociedadId?: str
   if (sociedadId) return !!u.permisos[sociedadId]?.includes(permiso);
   return Object.values(u.permisos).some((ps) => ps.includes(permiso));
 }
+
+/** Sociedad elegida en el selector (encabezado X-Sociedad). undefined = todas. */
+export const SociedadElegida = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
+  const v = ctx.switchToHttp().getRequest<Request>().headers['x-sociedad'];
+  return typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined;
+});
