@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { asientoDeFacturaCompra, asientoDePago, CLAVES_COMPRAS, facturasConSaldo, sumarDias } from '@octupus/dominio';
+import { asientoDeFacturaCompra, asientoDePago, baseSinIva, calcularRetencionGanancias, CLAVES_COMPRAS, facturasConSaldo, sumarDias } from '@octupus/dominio';
 import Decimal from 'decimal.js';
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
-import { asientos, cuentasTesoreria, facturasCompra, pagos, pagosAplicaciones, proveedores } from '../../db/esquema';
+import { asientos, cuentasTesoreria, escalasGanancias, facturasCompra, pagos, pagosAplicaciones, proveedores, regimenesGanancias } from '../../db/esquema';
 import { ContabilidadService, hoyAr } from '../contabilidad/contabilidad.service';
 
 /** Compras: facturas recibidas, pagos con retenciones practicadas, saldos con proveedores y libros. */
@@ -93,6 +93,61 @@ export class ComprasService {
   async anularAsientoDe(tx: Tx, origen: 'factura_compra' | 'pago', id: string) {
     const vivos = await tx.select().from(asientos).where(and(eq(asientos.origen, origen), eq(asientos.origenId, id), eq(asientos.anulado, false)));
     for (const a of vivos) await this.conta.anular(tx, a.id);
+  }
+
+  /** Régimen de la RG 830 que rige en una fecha (el verificado con la vigencia más reciente). */
+  async regimenVigente(db: Tx, codigo: number, fecha: string) {
+    const rs = await db.select().from(regimenesGanancias).where(and(eq(regimenesGanancias.codigo, codigo), eq(regimenesGanancias.verificado, true), lte(regimenesGanancias.vigenteDesde, fecha))).orderBy(desc(regimenesGanancias.vigenteDesde), asc(regimenesGanancias.concepto));
+    if (!rs.length) return null;
+    const r = rs.filter((x) => x.vigenteDesde === rs[0].vigenteDesde)[0];
+    let tramos: { desde: string; hasta: string | null; fijo: string; porcentaje: string }[] = [];
+    if (r.escala) {
+      const todas = await db.select().from(escalasGanancias).where(and(eq(escalasGanancias.escala, r.escala), lte(escalasGanancias.vigenteDesde, fecha))).orderBy(desc(escalasGanancias.vigenteDesde));
+      tramos = todas.filter((t) => t.vigenteDesde === todas[0]?.vigenteDesde);
+    }
+    return { regimen: r, tramos };
+  }
+
+  /**
+   * Calcula la retención de Ganancias de un pago: base sin IVA de las facturas que cancela,
+   * acumulada con los pagos del mismo mes al mismo proveedor por el mismo régimen.
+   */
+  async calcularRetencion(db: Tx, proveedorId: string, fecha: string, aplicaciones: { facturaCompraId: string; importe: number }[], excluirPagoId?: string) {
+    const [p] = await db.select().from(proveedores).where(eq(proveedores.id, proveedorId));
+    if (!p) throw new BadRequestException('Proveedor inexistente');
+    if (!p.sujetoRetencion) return { aplica: false as const, motivo: 'Al proveedor no se le retiene Ganancias' };
+    if (!p.regimenGanancias) return { aplica: false as const, motivo: 'Falta indicar en el proveedor el concepto (código de régimen de la RG 830)' };
+    const v = await this.regimenVigente(db, p.regimenGanancias, fecha);
+    if (!v) return { aplica: false as const, motivo: `No hay valores verificados del régimen ${p.regimenGanancias} vigentes al ${fecha}` };
+    const fs = aplicaciones.length ? await db.select().from(facturasCompra).where(inArray(facturasCompra.id, aplicaciones.map((a) => a.facturaCompraId))) : [];
+    const base = baseSinIva(aplicaciones.map((a) => {
+      const f = fs.find((x) => x.id === a.facturaCompraId)!;
+      return { importe: a.importe, netoMasNoGravado: f ? Number(f.neto) + Number(f.noGravado) : 0, total: f?.total ?? 0 };
+    }));
+    const mes = fecha.slice(0, 7);
+    const anteriores = (await db.select().from(pagos).where(and(eq(pagos.proveedorId, proveedorId), eq(pagos.anulado, false), eq(pagos.regimenGanancias, p.regimenGanancias), gte(pagos.fecha, `${mes}-01`), lte(pagos.fecha, fecha), ...(excluirPagoId ? [ne(pagos.id, excluirPagoId)] : []))));
+    const r = calcularRetencionGanancias({
+      regimen: { ...v.regimen, alicuotaInscripto: v.regimen.alicuotaInscripto },
+      tramos: v.tramos,
+      inscripto: p.inscriptoGanancias,
+      excluido: !!p.exclusionGananciasHasta && p.exclusionGananciasHasta >= fecha,
+      base,
+      basesAnterioresDelMes: anteriores.reduce((a, x) => a + Number(x.baseGanancias ?? 0), 0),
+      retenidoEnElMes: anteriores.reduce((a, x) => a + Number(x.retGanancias), 0),
+    });
+    return {
+      aplica: true as const,
+      regimen: { codigo: v.regimen.codigo, concepto: v.regimen.concepto, vigenteDesde: v.regimen.vigenteDesde, fuente: v.regimen.fuente },
+      inscripto: p.inscriptoGanancias,
+      base: base.toFixed(2),
+      pagosAnteriores: anteriores.length,
+      acumulado: r.acumulado.toFixed(2),
+      minimoNoSujeto: r.minimoNoSujeto.toFixed(2),
+      sujetoARetencion: r.sujetoARetencion.toFixed(2),
+      impuestoDelMes: r.impuestoDelMes.toFixed(2),
+      retencion: r.retencion.toFixed(2),
+      motivo: r.motivo,
+    };
   }
 
   /** Libro IVA Compras del período, en pesos (las NC restan). */

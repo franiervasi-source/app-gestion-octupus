@@ -5,7 +5,7 @@ import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeE
 import { api } from '../../lib/api';
 import { useSesion } from '../../lib/sesion';
 import type { Cuenta } from '../contabilidad/Contabilidad';
-import type { Proveedor } from './Compras';
+import type { Proveedor, RegimenGanancias } from './Compras';
 
 export function Proveedores() {
   const { puede, sociedad } = useSesion();
@@ -41,9 +41,11 @@ export function Proveedores() {
 }
 
 function FormProveedor({ proveedor, cuentas, alListo }: { proveedor: Proveedor | null; cuentas: Cuenta[]; alListo: () => void }) {
-  const [d, setD] = useState({ nombre: proveedor?.nombre ?? '', razonSocial: proveedor?.razonSocial ?? '', identificacionFiscal: proveedor?.identificacionFiscal ?? '', condicionIva: proveedor?.condicionIva ?? 'Responsable inscripto', cuentaGastoId: proveedor?.cuentaGastoId ?? '', email: proveedor?.email ?? '', cbu: proveedor?.cbu ?? '', plazoPagoDias: String(proveedor?.plazoPagoDias ?? 30), sujetoRetencion: proveedor?.sujetoRetencion ?? false, activo: proveedor?.activo ?? true });
+  const [d, setD] = useState({ nombre: proveedor?.nombre ?? '', razonSocial: proveedor?.razonSocial ?? '', identificacionFiscal: proveedor?.identificacionFiscal ?? '', condicionIva: proveedor?.condicionIva ?? 'Responsable inscripto', cuentaGastoId: proveedor?.cuentaGastoId ?? '', email: proveedor?.email ?? '', cbu: proveedor?.cbu ?? '', plazoPagoDias: String(proveedor?.plazoPagoDias ?? 30), sujetoRetencion: proveedor?.sujetoRetencion ?? false, regimenGanancias: String(proveedor?.regimenGanancias ?? '94'), inscriptoGanancias: proveedor?.inscriptoGanancias ?? true, exclusionGananciasHasta: proveedor?.exclusionGananciasHasta ?? '', activo: proveedor?.activo ?? true });
+  const regimenes = useQuery({ queryKey: ['compras-regimenes'], queryFn: () => api<RegimenGanancias[]>('/compras/regimenes-ganancias') });
+  const unicos = [...new Map((regimenes.data ?? []).filter((r) => r.verificado).map((r) => [r.codigo, r])).values()];
   const set = (k: keyof typeof d) => ({ value: String(d[k]), onChange: (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value }) });
-  const m = useMutation({ mutationFn: () => api(proveedor ? `/compras/proveedores/${proveedor.id}` : '/compras/proveedores', { metodo: proveedor ? 'PATCH' : 'POST', cuerpo: { ...d, cuentaGastoId: d.cuentaGastoId || null, plazoPagoDias: Number(d.plazoPagoDias) } }), onSuccess: alListo });
+  const m = useMutation({ mutationFn: () => api(proveedor ? `/compras/proveedores/${proveedor.id}` : '/compras/proveedores', { metodo: proveedor ? 'PATCH' : 'POST', cuerpo: { ...d, cuentaGastoId: d.cuentaGastoId || null, plazoPagoDias: Number(d.plazoPagoDias), regimenGanancias: d.sujetoRetencion ? Number(d.regimenGanancias) : null, exclusionGananciasHasta: d.exclusionGananciasHasta || null } }), onSuccess: alListo });
   return (
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
       {m.isError && <Aviso tipo="error">{mensajeDeError(m.error)}</Aviso>}
@@ -57,7 +59,17 @@ function FormProveedor({ proveedor, cuentas, alListo }: { proveedor: Proveedor |
         <Campo etiqueta="Plazo de pago (días)"><Entrada type="number" min={0} max={365} {...set('plazoPagoDias')} /></Campo>
         <Campo etiqueta="Cuenta de gasto"><Selector {...set('cuentaGastoId')}><option value="">Sin asignar</option>{cuentas.map((c) => <option key={c.id} value={c.id}>{c.codigo} {c.nombre}</option>)}</Selector></Campo>
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.sujetoRetencion} onChange={(e) => setD({ ...d, sujetoRetencion: e.target.checked })} /> Se le retiene Ganancias al pagarle</label>
+      <fieldset className="space-y-3 rounded border border-linea p-3">
+        <legend className="px-1 text-sm font-medium">Retención de Ganancias (RG 830)</legend>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.sujetoRetencion} onChange={(e) => setD({ ...d, sujetoRetencion: e.target.checked })} /> Se le retiene Ganancias al pagarle</label>
+        {d.sujetoRetencion && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-3"><Campo etiqueta="Concepto por el que se le paga"><Selector {...set('regimenGanancias')}>{unicos.map((r) => <option key={r.codigo} value={r.codigo}>{r.codigo} · {r.concepto}</option>)}</Selector></Campo></div>
+            <Campo etiqueta="Ganancias"><Selector value={d.inscriptoGanancias ? 'si' : 'no'} onChange={(e) => setD({ ...d, inscriptoGanancias: e.target.value === 'si' })}><option value="si">Inscripto</option><option value="no">No inscripto</option></Selector></Campo>
+            <Campo etiqueta="Exclusión vigente hasta" ayuda="Si presentó certificado"><Entrada type="date" {...set('exclusionGananciasHasta')} /></Campo>
+          </div>
+        )}
+      </fieldset>
       {proveedor && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Proveedor activo</label>}
       <div className="flex justify-end"><Boton type="submit" ocupado={m.isPending}>{proveedor ? 'Guardar' : 'Crear proveedor'}</Boton></div>
     </form>

@@ -9,6 +9,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { claveTemporal } from '../comun/cifrado';
 import { TODOS_LOS_PERMISOS } from '../comun/permisos';
+import { ESCALAS_RG830, REGIMENES_RG830 } from '../modulos/compras/rg830';
 import { AUTOMATICAS_AR, esImputable, PLAN_BASE_AR, tipoDeCodigo } from '../modulos/contabilidad/plan-base';
 import { hashClave } from '../modulos/plataforma/auth/auth.service';
 import * as e from './esquema';
@@ -105,6 +106,10 @@ export async function sembrar(url: string, adminEmail?: string): Promise<{ clave
         { sociedadId: soc.id, nombre: 'Caja', tipo: 'caja', cuentaContableId: cc('1.1.01.01') },
       ]).onConflictDoNothing();
     }
+
+    // RG 830: regímenes y escalas de retención de Ganancias (nuevas vigencias se agregan, no se pisan)
+    await db.insert(e.regimenesGanancias).values(REGIMENES_RG830).onConflictDoNothing();
+    await db.insert(e.escalasGanancias).values(ESCALAS_RG830.flatMap((x) => x.tramos.map((t) => ({ escala: x.escala, vigenteDesde: x.vigenteDesde, fuente: x.fuente, ...t })))).onConflictDoNothing();
 
     if (!adminEmail) return {};
     const email = adminEmail.trim().toLowerCase();

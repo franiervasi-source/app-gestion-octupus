@@ -1,12 +1,12 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import Decimal from 'decimal.js';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, tienePermiso, Usuario, type UsuarioSesion } from '../../comun/decoradores';
 import { ValidarZod } from '../../comun/zod.pipe';
-import { cuentas, cuentasTesoreria, facturasCompra, pagos, pagosAplicaciones, proveedores, sociedades } from '../../db/esquema';
+import { cuentas, cuentasTesoreria, facturasCompra, pagos, pagosAplicaciones, proveedores, regimenesGanancias, sociedades } from '../../db/esquema';
 import { ComprasService } from './compras.service';
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
@@ -23,6 +23,9 @@ const esquemaProveedor = z.object({
   cbu: texto,
   plazoPagoDias: z.coerce.number().int().min(0).max(365).default(30),
   sujetoRetencion: z.boolean().default(false),
+  regimenGanancias: z.coerce.number().int().optional().nullable(),
+  inscriptoGanancias: z.boolean().default(true),
+  exclusionGananciasHasta: fecha.optional().nullable(),
   notas: texto,
   activo: z.boolean().default(true),
 });
@@ -169,6 +172,20 @@ export class ComprasController {
     });
   }
 
+  // ── Retención de Ganancias (RG 830) ──
+  @Get('regimenes-ganancias')
+  @RequierePermiso('compras:ver')
+  regimenes() {
+    return this.dbs.db.select().from(regimenesGanancias).orderBy(asc(regimenesGanancias.codigo), desc(regimenesGanancias.vigenteDesde));
+  }
+
+  @Post('pagos/calcular-retencion')
+  @RequierePermiso('compras:ver')
+  async calcular(@Usuario() u: UsuarioSesion, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(z.object({ proveedorId: z.string().uuid(), fecha, aplicaciones: esquemaPago.shape.aplicaciones }))) b: { proveedorId: string; fecha: string; aplicaciones: { facturaCompraId: string; importe: number }[] }) {
+    this.sociedad(u, soc, 'compras:ver');
+    return this.compras.calcularRetencion(this.dbs.db as never, b.proveedorId, b.fecha, b.aplicaciones);
+  }
+
   // ── Pagos ──
   @Get('pagos')
   @RequierePermiso('compras:ver')
@@ -198,7 +215,10 @@ export class ComprasController {
         if (aplicado.minus(total).gt(0.01)) throw new BadRequestException(`Se aplican ${aplicado.toFixed(2)} pero el pago cancela ${total.toFixed(2)} (pagado + retenciones)`);
       }
       const { aplicaciones, ...d } = b;
-      const [pg] = await tx.insert(pagos).values({ ...d, sociedadId: s, pagado: s2(d.pagado), retGanancias: s2(d.retGanancias), retIva: s2(d.retIva), retIibb: s2(d.retIibb), retSuss: s2(d.retSuss) }).returning();
+      // Se guarda con qué régimen y base se calculó Ganancias (para el certificado de retención y SICORE)
+      const calc = await this.compras.calcularRetencion(tx, b.proveedorId, b.fecha, aplicaciones);
+      const ganancias = calc.aplica ? { regimenGanancias: calc.regimen.codigo, baseGanancias: calc.base, calculoGanancias: calc } : {};
+      const [pg] = await tx.insert(pagos).values({ ...d, ...ganancias, sociedadId: s, pagado: s2(d.pagado), retGanancias: s2(d.retGanancias), retIva: s2(d.retIva), retIibb: s2(d.retIibb), retSuss: s2(d.retSuss) }).returning();
       for (const a of aplicaciones) await tx.insert(pagosAplicaciones).values({ pagoId: pg.id, facturaCompraId: a.facturaCompraId, importe: s2(a.importe) });
       await this.compras.contabilizarPago(tx, pg.id);
       return pg;

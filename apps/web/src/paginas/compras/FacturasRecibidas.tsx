@@ -107,7 +107,10 @@ function FormFacturaCompra({ alListo }: { alListo: () => void }) {
       {d.tipo !== 'FC' && <Campo etiqueta="Ajusta a la factura"><Selector {...set('aplicaA')} required><option value="">Elegí la factura</option>{facturasProv.map((x) => <option key={x.id} value={x.id}>{x.numero} · {fecha(x.fecha)}</option>)}</Selector></Campo>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Campo etiqueta="Neto gravado"><Entrada inputMode="decimal" {...set('neto')} required /></Campo>
-        <Campo etiqueta="IVA" ayuda={n(d.neto) ? `21 %: ${numero(ivaSugerido)}` : undefined}><Entrada inputMode="decimal" {...set('iva')} onFocus={() => !d.iva && n(d.neto) && setD((v) => ({ ...v, iva: String(ivaSugerido) }))} /></Campo>
+        <div>
+          <Campo etiqueta="IVA"><Entrada inputMode="decimal" {...set('iva')} /></Campo>
+          {n(d.neto) > 0 && n(d.iva) !== ivaSugerido && <button type="button" className="mt-1 text-xs text-tinta hover:underline" onClick={() => setD((v) => ({ ...v, iva: String(ivaSugerido) }))}>Usar 21 %: {numero(ivaSugerido)}</button>}
+        </div>
         <Campo etiqueta="Percep. IVA"><Entrada inputMode="decimal" {...set('percepcionIva')} /></Campo>
         <Campo etiqueta="Percep. IIBB"><Entrada inputMode="decimal" {...set('percepcionIibb')} /></Campo>
         <Campo etiqueta="No gravado"><Entrada inputMode="decimal" {...set('noGravado')} /></Campo>
