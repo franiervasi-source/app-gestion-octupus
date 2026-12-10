@@ -453,3 +453,83 @@ export const reglasRubro = pgTable('reglas_rubro', {
   activo: boolean('activo').notNull().default(true),
   ...trazabilidad,
 });
+
+// ───────────────────────── Compras y pagos ─────────────────────────
+
+export const proveedores = pgTable(
+  'proveedores',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    nombre: text('nombre').notNull(),
+    razonSocial: text('razon_social'),
+    identificacionFiscal: text('identificacion_fiscal'),
+    condicionIva: text('condicion_iva'),
+    /** Cuenta de gasto que se propone en sus facturas. */
+    cuentaGastoId: uuid('cuenta_gasto_id').references(() => cuentas.id),
+    email: text('email'),
+    cbu: text('cbu'),
+    plazoPagoDias: integer('plazo_pago_dias').notNull().default(30),
+    /** Si se le practica retención de Ganancias al pagarle (régimen general). */
+    sujetoRetencion: boolean('sujeto_retencion').notNull().default(false),
+    notas: text('notas'),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('proveedores_sociedad_nombre').on(t.sociedadId, sql`lower(${t.nombre})`)],
+);
+
+export const facturasCompra = pgTable(
+  'facturas_compra',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    proveedorId: uuid('proveedor_id').notNull().references(() => proveedores.id),
+    tipo: varchar('tipo', { length: 2 }).notNull(), // FC, NC, ND
+    letra: varchar('letra', { length: 1 }),
+    numero: text('numero').notNull(),
+    fecha: date('fecha').notNull(),
+    vencimiento: date('vencimiento'),
+    moneda: varchar('moneda', { length: 3 }).notNull().references(() => monedas.codigo),
+    tipoCambio: numeric('tipo_cambio', { precision: 18, scale: 6 }).notNull().default('1'),
+    neto: numeric('neto', { precision: 18, scale: 2 }).notNull(),
+    iva: numeric('iva', { precision: 18, scale: 2 }).notNull().default('0'),
+    percepcionIva: numeric('percepcion_iva', { precision: 18, scale: 2 }).notNull().default('0'),
+    percepcionIibb: numeric('percepcion_iibb', { precision: 18, scale: 2 }).notNull().default('0'),
+    noGravado: numeric('no_gravado', { precision: 18, scale: 2 }).notNull().default('0'),
+    total: numeric('total', { precision: 18, scale: 2 }).notNull(),
+    totalLocal: numeric('total_local', { precision: 18, scale: 2 }).notNull(),
+    cuentaGastoId: uuid('cuenta_gasto_id').references(() => cuentas.id),
+    detalle: text('detalle'),
+    aplicaA: uuid('aplica_a'),
+    anulado: boolean('anulado').notNull().default(false),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('facturas_compra_numero').on(t.proveedorId, t.tipo, t.letra, t.numero), index('facturas_compra_fecha').on(t.sociedadId, t.fecha)],
+);
+
+/** Orden de pago: lo transferido más las retenciones que practicamos (se depositan en SICORE). */
+export const pagos = pgTable('pagos', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+  proveedorId: uuid('proveedor_id').notNull().references(() => proveedores.id),
+  numero: text('numero'),
+  fecha: date('fecha').notNull(),
+  cuentaTesoreriaId: uuid('cuenta_tesoreria_id').references(() => cuentasTesoreria.id),
+  pagado: numeric('pagado', { precision: 18, scale: 2 }).notNull(),
+  retGanancias: numeric('ret_ganancias', { precision: 18, scale: 2 }).notNull().default('0'),
+  retIva: numeric('ret_iva', { precision: 18, scale: 2 }).notNull().default('0'),
+  retIibb: numeric('ret_iibb', { precision: 18, scale: 2 }).notNull().default('0'),
+  retSuss: numeric('ret_suss', { precision: 18, scale: 2 }).notNull().default('0'),
+  observaciones: text('observaciones'),
+  anulado: boolean('anulado').notNull().default(false),
+  ...trazabilidad,
+});
+
+export const pagosAplicaciones = pgTable('pagos_aplicaciones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  pagoId: uuid('pago_id').notNull().references(() => pagos.id),
+  facturaCompraId: uuid('factura_compra_id').notNull().references(() => facturasCompra.id),
+  importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+  ...trazabilidad,
+});

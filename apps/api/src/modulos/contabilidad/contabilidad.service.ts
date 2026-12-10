@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { asientoDeCobro, asientoDeComprobante, type ClaveCuenta, contraasiento, CUENTAS_AUTOMATICAS, type LineaAsiento, type MapaCuentas, sumasYSaldos, validarAsiento } from '@octupus/dominio';
+import { asientoDeCobro, asientoDeComprobante, type ClaveCuenta, CLAVES_VENTAS, contraasiento, type LineaAsiento, type MapaCuentas, sumasYSaldos, validarAsiento } from '@octupus/dominio';
 import Decimal from 'decimal.js';
 import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
@@ -11,7 +11,7 @@ export interface NuevoAsiento {
   sociedadId: string;
   fecha: string;
   descripcion: string;
-  origen?: 'manual' | 'comprobante' | 'cobro' | 'anulacion';
+  origen?: 'manual' | 'comprobante' | 'cobro' | 'factura_compra' | 'pago' | 'anulacion';
   origenId?: string | null;
   anulaA?: string | null;
   lineas: LineaAsiento[];
@@ -22,11 +22,11 @@ export interface NuevoAsiento {
 export class ContabilidadService {
   constructor(private readonly dbs: DbService) {}
 
-  /** Cuentas de los asientos automáticos; null si la sociedad todavía no tiene plan de cuentas. */
-  async mapa(tx: Tx, sociedadId: string): Promise<MapaCuentas | null> {
+  /** Cuentas de los asientos automáticos; null si a la sociedad le falta alguna de las pedidas (por ejemplo, no tiene plan de cuentas). */
+  async mapa(tx: Tx, sociedadId: string, claves: ClaveCuenta[] = CLAVES_VENTAS): Promise<MapaCuentas | null> {
     const filas = await tx.select().from(cuentasAutomaticas).where(eq(cuentasAutomaticas.sociedadId, sociedadId));
     const m = Object.fromEntries(filas.map((f) => [f.clave, f.cuentaId])) as Partial<MapaCuentas>;
-    return (Object.keys(CUENTAS_AUTOMATICAS) as ClaveCuenta[]).every((k) => m[k]) ? (m as MapaCuentas) : null;
+    return claves.every((k) => m[k]) ? (m as MapaCuentas) : null;
   }
 
   async cerradoHasta(tx: Tx, sociedadId: string): Promise<string | null> {

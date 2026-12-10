@@ -23,7 +23,7 @@ export const MODULOS: DefinicionModulo[] = [
   { codigo: 'contabilidad', nombre: 'Contabilidad', descripcion: 'Plan de cuentas, asientos, libro diario, mayor, IVA y exportes para el estudio contable', estado: 'disponible', permisos: estandar('contabilidad') },
   { codigo: 'contratos', nombre: 'Órdenes de compra y clientes', descripcion: 'OC, contratos, cartera vigente, renovaciones', estado: 'en_construccion', permisos: estandar('contratos') },
   { codigo: 'caja', nombre: 'Caja y bancos', descripcion: 'Cuentas, movimientos, extractos y su clasificación', estado: 'disponible', permisos: estandar('caja') },
-  { codigo: 'compras', nombre: 'Compras y pagos', descripcion: 'Facturas recibidas, órdenes de pago, retenciones', estado: 'en_construccion', permisos: estandar('compras') },
+  { codigo: 'compras', nombre: 'Compras y pagos', descripcion: 'Proveedores, facturas recibidas, pagos, IVA compras y retenciones practicadas', estado: 'disponible', permisos: estandar('compras') },
   { codigo: 'comercial', nombre: 'Oportunidades y cotización', descripcion: 'Pipeline, forecast, cotizador', estado: 'en_construccion', permisos: estandar('comercial') },
   { codigo: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Asignaciones, imputación, ocupación, costo real', estado: 'en_construccion', permisos: estandar('proyectos') },
   {

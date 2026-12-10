@@ -1,0 +1,242 @@
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import Decimal from 'decimal.js';
+import { and, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import { DbService } from '../../comun/db.service';
+import { Ip, RequierePermiso, SociedadElegida, tienePermiso, Usuario, type UsuarioSesion } from '../../comun/decoradores';
+import { ValidarZod } from '../../comun/zod.pipe';
+import { cuentas, cuentasTesoreria, facturasCompra, pagos, pagosAplicaciones, proveedores, sociedades } from '../../db/esquema';
+import { ComprasService } from './compras.service';
+
+const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
+const texto = z.string().trim().optional().nullable();
+const importe = z.coerce.number().finite();
+const rango = z.object({ desde: fecha.default('2000-01-01'), hasta: fecha.default('2999-12-31') });
+const esquemaProveedor = z.object({
+  nombre: z.string().trim().min(2),
+  razonSocial: texto,
+  identificacionFiscal: texto,
+  condicionIva: texto,
+  cuentaGastoId: z.string().uuid().optional().nullable(),
+  email: z.string().email().optional().nullable().or(z.literal('')),
+  cbu: texto,
+  plazoPagoDias: z.coerce.number().int().min(0).max(365).default(30),
+  sujetoRetencion: z.boolean().default(false),
+  notas: texto,
+  activo: z.boolean().default(true),
+});
+const esquemaFactura = z
+  .object({
+    proveedorId: z.string().uuid(),
+    tipo: z.enum(['FC', 'NC', 'ND']),
+    letra: z.string().max(1).optional().nullable(),
+    numero: z.string().trim().regex(/^\d{1,5}-\d{1,8}$/, 'Número con formato 0003-00001234'),
+    fecha,
+    vencimiento: fecha.optional().nullable(),
+    moneda: z.string().length(3).default('ARS'),
+    tipoCambio: z.coerce.number().positive().default(1),
+    neto: importe.nonnegative(),
+    iva: importe.nonnegative().default(0),
+    percepcionIva: importe.nonnegative().default(0),
+    percepcionIibb: importe.nonnegative().default(0),
+    noGravado: importe.nonnegative().default(0),
+    cuentaGastoId: z.string().uuid().optional().nullable(),
+    detalle: texto,
+    aplicaA: z.string().uuid().optional().nullable(),
+  })
+  .refine((f) => f.tipo === 'FC' || !!f.aplicaA, { message: 'Una nota de crédito o débito indica a qué factura ajusta', path: ['aplicaA'] });
+const esquemaPago = z.object({
+  proveedorId: z.string().uuid(),
+  numero: texto,
+  fecha,
+  cuentaTesoreriaId: z.string().uuid().optional().nullable(),
+  pagado: importe.nonnegative(),
+  retGanancias: importe.nonnegative().default(0),
+  retIva: importe.nonnegative().default(0),
+  retIibb: importe.nonnegative().default(0),
+  retSuss: importe.nonnegative().default(0),
+  observaciones: texto,
+  aplicaciones: z.array(z.object({ facturaCompraId: z.string().uuid(), importe: importe.positive() })).default([]),
+});
+const s2 = (n: number) => new Decimal(n).toFixed(2);
+
+@ApiTags('Compras y pagos')
+@Controller('compras')
+export class ComprasController {
+  constructor(
+    private readonly dbs: DbService,
+    private readonly compras: ComprasService,
+  ) {}
+
+  private sociedad(u: UsuarioSesion, soc: string | undefined, permiso: string) {
+    if (!soc) throw new BadRequestException('Elegí una sociedad arriba a la derecha: las compras son de cada sociedad');
+    if (!tienePermiso(u, permiso, soc)) throw new ForbiddenException('No tenés permiso en esta sociedad');
+    return soc;
+  }
+
+  private async cuentaGastoValida(sociedadId: string, id?: string | null) {
+    if (!id) return;
+    const [c] = await this.dbs.db.select().from(cuentas).where(eq(cuentas.id, id));
+    if (!c || c.sociedadId !== sociedadId || !c.imputable) throw new BadRequestException('La cuenta de gasto tiene que ser una cuenta imputable de esta sociedad');
+  }
+
+  // ── Proveedores ──
+  @Get('proveedores')
+  @RequierePermiso('compras:ver')
+  listarProveedores(@Usuario() u: UsuarioSesion, @SociedadElegida() soc?: string) {
+    return this.dbs.db.select().from(proveedores).where(eq(proveedores.sociedadId, this.sociedad(u, soc, 'compras:ver')));
+  }
+
+  @Post('proveedores')
+  @RequierePermiso('compras:editar')
+  async crearProveedor(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(esquemaProveedor)) b: z.infer<typeof esquemaProveedor>) {
+    const s = this.sociedad(u, soc, 'compras:editar');
+    await this.cuentaGastoValida(s, b.cuentaGastoId);
+    const [p] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.insert(proveedores).values({ ...b, sociedadId: s, email: b.email || null }).returning());
+    return p;
+  }
+
+  @Patch('proveedores/:id')
+  @RequierePermiso('compras:editar')
+  async editarProveedor(@Usuario() u: UsuarioSesion, @Ip() ip: string, @Param('id', ParseUUIDPipe) id: string, @Body(new ValidarZod(esquemaProveedor.partial())) b: Partial<z.infer<typeof esquemaProveedor>>) {
+    const [p] = await this.dbs.db.select().from(proveedores).where(eq(proveedores.id, id));
+    if (!p) throw new NotFoundException('Proveedor inexistente');
+    this.sociedad(u, p.sociedadId, 'compras:editar');
+    await this.cuentaGastoValida(p.sociedadId, b.cuentaGastoId);
+    const [r] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(proveedores).set({ ...b, ...(b.email !== undefined ? { email: b.email || null } : {}) }).where(eq(proveedores.id, id)).returning());
+    return r;
+  }
+
+  // ── Facturas recibidas ──
+  @Get('facturas')
+  @RequierePermiso('compras:ver')
+  facturas(@Usuario() u: UsuarioSesion, @SociedadElegida() soc?: string) {
+    return this.compras.facturas(this.sociedad(u, soc, 'compras:ver'));
+  }
+
+  @Post('facturas')
+  @RequierePermiso('compras:editar')
+  async crearFactura(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(esquemaFactura)) b: z.infer<typeof esquemaFactura>) {
+    const s = this.sociedad(u, soc, 'compras:editar');
+    const [p] = await this.dbs.db.select().from(proveedores).where(eq(proveedores.id, b.proveedorId));
+    if (!p || p.sociedadId !== s) throw new BadRequestException('El proveedor no es de esta sociedad');
+    await this.cuentaGastoValida(s, b.cuentaGastoId);
+    const [soc_] = await this.dbs.db.select().from(sociedades).where(eq(sociedades.id, s));
+    const tc = b.moneda === soc_.monedaFuncional ? 1 : b.tipoCambio;
+    if (b.moneda !== soc_.monedaFuncional && tc === 1) throw new BadRequestException(`Falta el tipo de cambio ${b.moneda}/${soc_.monedaFuncional}`);
+    const total = new Decimal(b.neto).plus(b.iva).plus(b.percepcionIva).plus(b.percepcionIibb).plus(b.noGravado);
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      const [rep] = await tx.select().from(facturasCompra).where(and(eq(facturasCompra.proveedorId, b.proveedorId), eq(facturasCompra.tipo, b.tipo), eq(facturasCompra.numero, b.numero)));
+      if (rep && (rep.letra ?? '') === (b.letra ?? '')) throw new BadRequestException(`La ${b.tipo} ${b.letra ?? ''} ${b.numero} de este proveedor ya está cargada`);
+      if (b.aplicaA) {
+        const [f] = await tx.select().from(facturasCompra).where(eq(facturasCompra.id, b.aplicaA));
+        if (!f || f.proveedorId !== b.proveedorId || f.tipo !== 'FC') throw new BadRequestException('La nota tiene que ajustar una factura del mismo proveedor');
+      }
+      const [f] = await tx
+        .insert(facturasCompra)
+        .values({
+          ...b,
+          sociedadId: s,
+          vencimiento: b.vencimiento ?? (b.tipo === 'NC' ? null : this.compras.vencimiento(b.fecha, p.plazoPagoDias)),
+          tipoCambio: String(tc),
+          neto: s2(b.neto),
+          iva: s2(b.iva),
+          percepcionIva: s2(b.percepcionIva),
+          percepcionIibb: s2(b.percepcionIibb),
+          noGravado: s2(b.noGravado),
+          total: total.toFixed(2),
+          totalLocal: total.times(tc).toFixed(2),
+          cuentaGastoId: b.cuentaGastoId ?? p.cuentaGastoId,
+        })
+        .returning();
+      await this.compras.contabilizarFactura(tx, f.id);
+      return f;
+    });
+  }
+
+  @Post('facturas/:id/anular')
+  @RequierePermiso('compras:aprobar')
+  async anularFactura(@Usuario() u: UsuarioSesion, @Ip() ip: string, @Param('id', ParseUUIDPipe) id: string) {
+    const [f] = await this.dbs.db.select().from(facturasCompra).where(eq(facturasCompra.id, id));
+    if (!f) throw new NotFoundException('Factura inexistente');
+    this.sociedad(u, f.sociedadId, 'compras:aprobar');
+    if (f.anulado) throw new BadRequestException('La factura ya está anulada');
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      const [r] = await tx.update(facturasCompra).set({ anulado: true }).where(eq(facturasCompra.id, id)).returning();
+      await this.compras.anularAsientoDe(tx, 'factura_compra', id);
+      return r;
+    });
+  }
+
+  // ── Pagos ──
+  @Get('pagos')
+  @RequierePermiso('compras:ver')
+  async listarPagos(@Usuario() u: UsuarioSesion, @SociedadElegida() soc?: string) {
+    const f = await this.compras.foto(this.sociedad(u, soc, 'compras:ver'));
+    const prov = new Map(f.proveedores.map((p) => [p.id, p.nombre]));
+    const num = new Map(f.facturas.map((x) => [x.id, x.numero]));
+    return f.pagos.map((p) => ({ ...p, proveedor: prov.get(p.proveedorId) ?? '', aplicaciones: f.aplicaciones.filter((a) => a.pagoId === p.id).map((a) => ({ facturaCompraId: a.facturaCompraId, numero: num.get(a.facturaCompraId), importe: a.importe })) })).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  }
+
+  @Post('pagos')
+  @RequierePermiso('compras:editar')
+  async crearPago(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(esquemaPago)) b: z.infer<typeof esquemaPago>) {
+    const s = this.sociedad(u, soc, 'compras:editar');
+    const [p] = await this.dbs.db.select().from(proveedores).where(eq(proveedores.id, b.proveedorId));
+    if (!p || p.sociedadId !== s) throw new BadRequestException('El proveedor no es de esta sociedad');
+    if (b.cuentaTesoreriaId) {
+      const [c] = await this.dbs.db.select().from(cuentasTesoreria).where(eq(cuentasTesoreria.id, b.cuentaTesoreriaId));
+      if (!c || c.sociedadId !== s) throw new BadRequestException('La cuenta de pago no es de esta sociedad');
+    }
+    const total = new Decimal(b.pagado).plus(b.retGanancias).plus(b.retIva).plus(b.retIibb).plus(b.retSuss);
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      if (b.aplicaciones.length) {
+        const fs = await tx.select().from(facturasCompra).where(inArray(facturasCompra.id, b.aplicaciones.map((a) => a.facturaCompraId)));
+        if (fs.length !== b.aplicaciones.length || fs.some((f) => f.proveedorId !== b.proveedorId || f.anulado || f.tipo === 'NC')) throw new BadRequestException('Cada aplicación tiene que ser a una factura vigente del mismo proveedor');
+        const aplicado = b.aplicaciones.reduce((a, x) => a.plus(x.importe), new Decimal(0));
+        if (aplicado.minus(total).gt(0.01)) throw new BadRequestException(`Se aplican ${aplicado.toFixed(2)} pero el pago cancela ${total.toFixed(2)} (pagado + retenciones)`);
+      }
+      const { aplicaciones, ...d } = b;
+      const [pg] = await tx.insert(pagos).values({ ...d, sociedadId: s, pagado: s2(d.pagado), retGanancias: s2(d.retGanancias), retIva: s2(d.retIva), retIibb: s2(d.retIibb), retSuss: s2(d.retSuss) }).returning();
+      for (const a of aplicaciones) await tx.insert(pagosAplicaciones).values({ pagoId: pg.id, facturaCompraId: a.facturaCompraId, importe: s2(a.importe) });
+      await this.compras.contabilizarPago(tx, pg.id);
+      return pg;
+    });
+  }
+
+  @Post('pagos/:id/anular')
+  @RequierePermiso('compras:aprobar')
+  async anularPago(@Usuario() u: UsuarioSesion, @Ip() ip: string, @Param('id', ParseUUIDPipe) id: string) {
+    const [p] = await this.dbs.db.select().from(pagos).where(eq(pagos.id, id));
+    if (!p) throw new NotFoundException('Pago inexistente');
+    this.sociedad(u, p.sociedadId, 'compras:aprobar');
+    if (p.anulado) throw new BadRequestException('El pago ya está anulado');
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      const [r] = await tx.update(pagos).set({ anulado: true }).where(eq(pagos.id, id)).returning();
+      await this.compras.anularAsientoDe(tx, 'pago', id);
+      return r;
+    });
+  }
+
+  // ── Consultas ──
+  @Get('cuenta-corriente/:proveedorId')
+  @RequierePermiso('compras:ver')
+  async cuentaCorriente(@Usuario() u: UsuarioSesion, @Param('proveedorId', ParseUUIDPipe) id: string) {
+    const r = await this.compras.cuentaCorriente(id);
+    this.sociedad(u, r.proveedor.sociedadId, 'compras:ver');
+    return r;
+  }
+
+  @Get('iva-compras')
+  @RequierePermiso('compras:ver')
+  ivaCompras(@Usuario() u: UsuarioSesion, @SociedadElegida() soc: string | undefined, @Query(new ValidarZod(rango)) r: z.infer<typeof rango>) {
+    return this.compras.ivaCompras(this.sociedad(u, soc, 'compras:ver'), r.desde, r.hasta);
+  }
+
+  @Get('retenciones-practicadas')
+  @RequierePermiso('compras:ver')
+  retenciones(@Usuario() u: UsuarioSesion, @SociedadElegida() soc: string | undefined, @Query(new ValidarZod(rango)) r: z.infer<typeof rango>) {
+    return this.compras.retencionesPracticadas(this.sociedad(u, soc, 'compras:ver'), r.desde, r.hasta);
+  }
+}

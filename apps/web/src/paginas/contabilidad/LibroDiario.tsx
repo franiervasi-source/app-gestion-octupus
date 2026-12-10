@@ -8,7 +8,7 @@ import { useSesion } from '../../lib/sesion';
 import { type Cuenta, hoy, primerDiaDelAnio } from './Contabilidad';
 
 interface Asiento { id: string; numero: number; fecha: string; descripcion: string; origen: string; anulado: boolean; lineas: { cuentaId: string; codigo: string; cuenta: string; debe: string; haber: string; detalle: string | null }[] }
-const ORIGEN: Record<string, string> = { manual: 'Manual', comprobante: 'Ventas', cobro: 'Cobro', anulacion: 'Anulación' };
+const ORIGEN: Record<string, string> = { manual: 'Manual', comprobante: 'Ventas', cobro: 'Cobro', factura_compra: 'Compras', pago: 'Pago', anulacion: 'Anulación' };
 
 export function LibroDiario() {
   const { puede, sociedad } = useSesion();

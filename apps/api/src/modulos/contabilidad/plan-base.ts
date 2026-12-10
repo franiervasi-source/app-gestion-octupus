@@ -32,6 +32,7 @@ export const PLAN_BASE_AR: CuentaBase[] = [
   { codigo: '1.1.03.06', nombre: 'Percepciones de IVA sufridas' },
   { codigo: '1.1.03.07', nombre: 'Anticipos de Impuesto a las Ganancias' },
   { codigo: '1.1.03.08', nombre: 'Impuesto a los débitos y créditos (pago a cuenta)' },
+  { codigo: '1.1.03.09', nombre: 'Percepciones de IIBB sufridas' },
   { codigo: '1.1.04', nombre: 'Otros créditos' },
   { codigo: '1.1.04.01', nombre: 'Anticipos al personal' },
   { codigo: '1.1.04.02', nombre: 'Gastos pagados por adelantado' },
@@ -92,6 +93,7 @@ export const PLAN_BASE_AR: CuentaBase[] = [
   { codigo: '5.2.07', nombre: 'Honorarios legales y contables', rubro: 'Legales / Contables' },
   { codigo: '5.2.08', nombre: 'Seguros', rubro: 'Seguros' },
   { codigo: '5.2.09', nombre: 'Amortizaciones de bienes de uso', rubro: 'Oficinas > Computadoras' },
+  { codigo: '5.2.10', nombre: 'Otros gastos de administración', rubro: 'Gastos > Otros gastos' },
   { codigo: '5.3', nombre: 'Gastos de comercialización' },
   { codigo: '5.3.01', nombre: 'Marketing', rubro: 'Ventas > Marketing' },
   { codigo: '5.3.02', nombre: 'Comisiones a terceros', rubro: 'Ventas > Comisiones terceros' },
@@ -117,6 +119,11 @@ export const AUTOMATICAS_AR: Record<ClaveCuenta, string> = {
   ret_ganancias: '1.1.03.03',
   ret_suss: '1.1.03.04',
   ret_iibb: '1.1.03.05',
+  proveedores: '2.1.01.01',
+  iva_credito: '1.1.03.01',
+  percepcion_iva: '1.1.03.06',
+  percepcion_iibb: '1.1.03.09',
+  retenciones_a_depositar: '2.1.03.04',
 };
 
 export const tipoDeCodigo = (codigo: string) => (({ '1': 'activo', '2': 'pasivo', '3': 'patrimonio', '4': 'ingreso', '5': 'egreso' }) as const)[codigo[0] as '1'];

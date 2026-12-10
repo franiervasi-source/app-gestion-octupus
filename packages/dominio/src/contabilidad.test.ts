@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { asientoDeCobro, asientoDeComprobante, contraasiento, type MapaCuentas, saldoNatural, sumasYSaldos, totales, validarAsiento } from './contabilidad';
+import { asientoDeCobro, asientoDeComprobante, asientoDeFacturaCompra, asientoDePago, contraasiento, type MapaCuentas, saldoNatural, sumasYSaldos, totales, validarAsiento } from './contabilidad';
 
-const M: MapaCuentas = { deudores_ventas: 'DEU', ventas: 'VTA', ventas_exterior: 'VTAE', iva_debito: 'IVA', dif_cambio_positiva: 'DIF', banco: 'BCO', ret_iva: 'RIVA', ret_ganancias: 'RGAN', ret_suss: 'RSUSS', ret_iibb: 'RIIBB' };
+const M: MapaCuentas = { deudores_ventas: 'DEU', ventas: 'VTA', ventas_exterior: 'VTAE', iva_debito: 'IVA', dif_cambio_positiva: 'DIF', banco: 'BCO', ret_iva: 'RIVA', ret_ganancias: 'RGAN', ret_suss: 'RSUSS', ret_iibb: 'RIIBB', proveedores: 'PROV', iva_credito: 'IVACF', percepcion_iva: 'PIVA', percepcion_iibb: 'PIIBB', retenciones_a_depositar: 'SICORE' };
 
 describe('validación de asientos', () => {
   it('acepta un asiento balanceado', () => {
@@ -53,5 +53,18 @@ describe('saldos', () => {
     expect(r.find((x) => x.cuentaId === 'b')!.saldoAcreedor.toNumber()).toBe(70);
     expect(saldoNatural('pasivo', 0, 70).toNumber()).toBe(70);
     expect(saldoNatural('activo', 0, 70).toNumber()).toBe(-70);
+  });
+});
+
+describe('compras', () => {
+  it('factura recibida con IVA y percepciones', () => {
+    const l = asientoDeFacturaCompra({ tipo: 'FC', tipoCambio: 1, iva: 2100, percepcionIva: 300, percepcionIibb: 150, totalLocal: '12550.00', numero: '0003-00001234', proveedor: 'Microsoft', cuentaGastoId: 'SIST' }, M);
+    expect(validarAsiento(l)).toEqual([]);
+    expect(l.map((x) => [x.cuentaId, x.debe, x.haber])).toEqual([['SIST', '10000.00', '0'], ['IVACF', '2100.00', '0'], ['PIVA', '300.00', '0'], ['PIIBB', '150.00', '0'], ['PROV', '0', '12550.00']]);
+  });
+  it('pago con retención de ganancias practicada', () => {
+    const l = asientoDePago({ pagado: 11800, retGanancias: 750, retIva: 0, retIibb: 0, retSuss: 0, numero: 'OP-1', proveedor: 'X', cuentaBancoId: 'BBVA' }, M);
+    expect(validarAsiento(l)).toEqual([]);
+    expect(l.map((x) => x.cuentaId)).toEqual(['PROV', 'BBVA', 'SICORE']);
   });
 });

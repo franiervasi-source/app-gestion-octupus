@@ -59,6 +59,14 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | En dólares se convierte cada mes al BNA vendedor promedio del mes (DOF en México) | `CajaService.tcPromedioMensual` |
 | Un extracto importado se clasifica solo cuando la confianza es de 90 % o más (reglas o al menos 3 movimientos iguales ya clasificados igual) | `sugerirRubro`, `CONFIANZA_AUTOMATICA` |
 
+## Compras (tomadas por defecto, a validar con el estudio contable)
+
+| Regla | Dónde |
+| --- | --- |
+| Factura recibida: Gasto (neto + no gravado) + IVA crédito + percepciones de IVA e IIBB (D) a Proveedores (H) | `asientoDeFacturaCompra` |
+| Pago: Proveedores (D) a Banco (lo transferido) + Retenciones a depositar SICORE (las practicadas) | `asientoDePago` |
+| Las retenciones que practicamos se cargan a mano en cada pago (la app no calcula todavía la escala de Ganancias) | `Pagos.tsx` |
+
 ## Costo hora teórico (pendiente: pregunta 11)
 
 Implementado en `packages/dominio/src/costo-hora.ts`, con todos los parámetros configurables:
