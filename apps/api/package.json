@@ -21,14 +21,15 @@
     "@node-rs/argon2": "2.0.2",
     "@octupus/dominio": "workspace:*",
     "cookie-parser": "1.4.7",
+    "decimal.js": "10.4.3",
+    "drizzle-orm": "0.36.4",
     "helmet": "8.0.0",
     "otplib": "12.0.1",
+    "pg": "8.13.1",
     "qrcode": "1.5.4",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.1",
-    "zod": "3.23.8",
-    "drizzle-orm": "0.36.4",
-    "pg": "8.13.1"
+    "zod": "3.23.8"
   },
   "devDependencies": {
     "@nestjs/testing": "10.4.15",
@@ -36,15 +37,15 @@
     "@types/cookie-parser": "1.4.8",
     "@types/express": "5.0.0",
     "@types/node": "22.10.2",
+    "@types/pg": "8.11.10",
     "@types/qrcode": "1.5.5",
     "@types/supertest": "6.0.2",
+    "drizzle-kit": "0.28.1",
     "supertest": "7.0.0",
     "ts-node": "10.9.2",
+    "tsx": "4.19.2",
     "typescript": "5.6.3",
     "unplugin-swc": "1.5.1",
-    "vitest": "2.1.8",
-    "drizzle-kit": "0.28.1",
-    "@types/pg": "8.11.10",
-    "tsx": "4.19.2"
+    "vitest": "2.1.8"
   }
 }

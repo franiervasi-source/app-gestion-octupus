@@ -187,3 +187,124 @@ export const eventosSeguridad = pgTable(
 
 export const rolesRelaciones = relations(roles, ({ many }) => ({ permisos: many(rolesPermisos) }));
 export const rolesPermisosRelaciones = relations(rolesPermisos, ({ one }) => ({ rol: one(roles, { fields: [rolesPermisos.rolId], references: [roles.id] }) }));
+
+// ───────────────────────── Ventas y cobranzas ─────────────────────────
+
+export const clientes = pgTable(
+  'clientes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    nombre: text('nombre').notNull(), // como se lo nombra en el día a día (Gantt)
+    razonSocial: text('razon_social'),
+    identificacionFiscal: text('identificacion_fiscal'), // CUIT, RFC, NIT
+    condicionIva: text('condicion_iva'), // RI, Exento, Exterior...
+    email: text('email'),
+    /** Días desde la emisión hasta el vencimiento. */
+    plazoPagoDias: integer('plazo_pago_dias').notNull().default(30),
+    monedaFacturacion: varchar('moneda_facturacion', { length: 3 }).notNull().default('USD').references(() => monedas.codigo),
+    notas: text('notas'),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('clientes_sociedad_nombre').on(t.sociedadId, sql`lower(${t.nombre})`)],
+);
+
+/** Línea de servicio que se le factura a un cliente (una fila del Gantt). */
+export const servicios = pgTable(
+  'servicios',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id),
+    descripcion: text('descripcion').notNull(),
+    ordenCompra: text('orden_compra'),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('servicios_cliente_descripcion').on(t.clienteId, sql`lower(${t.descripcion})`)],
+);
+
+/** Cuota del plan de facturación: lo que hay que facturar de un servicio en un mes. */
+export const cuotas = pgTable(
+  'cuotas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    servicioId: uuid('servicio_id').notNull().references(() => servicios.id),
+    periodo: date('periodo').notNull(), // primer día del mes de servicio
+    moneda: varchar('moneda', { length: 3 }).notNull().references(() => monedas.codigo),
+    neto: numeric('neto', { precision: 18, scale: 2 }),
+    iva: numeric('iva', { precision: 18, scale: 2 }),
+    total: numeric('total', { precision: 18, scale: 2 }),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [index('cuotas_servicio_periodo').on(t.servicioId, t.periodo)], // puede haber más de una cuota por mes (ej. dos facturas de Edenor en nov-26)
+);
+
+/** Factura, nota de crédito o nota de débito emitida. */
+export const comprobantes = pgTable(
+  'comprobantes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    clienteId: uuid('cliente_id').notNull().references(() => clientes.id),
+    tipo: varchar('tipo', { length: 2 }).notNull(), // FC, NC, ND
+    letra: varchar('letra', { length: 1 }), // A, B, E (Argentina)
+    numero: text('numero').notNull(), // 0007-00000262
+    fecha: date('fecha').notNull(),
+    vencimiento: date('vencimiento'),
+    moneda: varchar('moneda', { length: 3 }).notNull().references(() => monedas.codigo),
+    tipoCambio: numeric('tipo_cambio', { precision: 18, scale: 6 }).notNull().default('1'),
+    neto: numeric('neto', { precision: 18, scale: 2 }).notNull(),
+    iva: numeric('iva', { precision: 18, scale: 2 }).notNull().default('0'),
+    total: numeric('total', { precision: 18, scale: 2 }).notNull(),
+    /** Total en la moneda funcional de la sociedad (total × tipo de cambio). */
+    totalLocal: numeric('total_local', { precision: 18, scale: 2 }).notNull(),
+    detalle: text('detalle'),
+    ordenCompra: text('orden_compra'),
+    aplicaA: uuid('aplica_a'), // NC/ND → factura
+    cae: text('cae'),
+    anulado: boolean('anulado').notNull().default(false),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('comprobantes_numero').on(t.sociedadId, t.tipo, t.letra, t.numero), index('comprobantes_cliente').on(t.clienteId)],
+);
+
+/** Qué factura cubre qué cuota del Gantt (una cuota puede tener varias facturas y al revés). */
+export const cuotasComprobantes = pgTable(
+  'cuotas_comprobantes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    cuotaId: uuid('cuota_id').notNull().references(() => cuotas.id),
+    comprobanteId: uuid('comprobante_id').notNull().references(() => comprobantes.id),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('cuotas_comprobantes_par').on(t.cuotaId, t.comprobanteId)],
+);
+
+/** Recibo de cobro, con las retenciones que practicó el cliente. Importes en moneda local. */
+export const cobros = pgTable('cobros', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+  clienteId: uuid('cliente_id').notNull().references(() => clientes.id),
+  numero: text('numero'),
+  fecha: date('fecha').notNull(),
+  formaPago: text('forma_pago').notNull().default('Transferencia'),
+  cuenta: text('cuenta'),
+  recibido: numeric('recibido', { precision: 18, scale: 2 }).notNull(),
+  retIva: numeric('ret_iva', { precision: 18, scale: 2 }).notNull().default('0'),
+  retGanancias: numeric('ret_ganancias', { precision: 18, scale: 2 }).notNull().default('0'),
+  retSuss: numeric('ret_suss', { precision: 18, scale: 2 }).notNull().default('0'),
+  retIibb: numeric('ret_iibb', { precision: 18, scale: 2 }).notNull().default('0'),
+  observaciones: text('observaciones'),
+  anulado: boolean('anulado').notNull().default(false),
+  ...trazabilidad,
+});
+
+export const cobrosAplicaciones = pgTable('cobros_aplicaciones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  cobroId: uuid('cobro_id').notNull().references(() => cobros.id),
+  comprobanteId: uuid('comprobante_id').notNull().references(() => comprobantes.id),
+  importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+  ...trazabilidad,
+});

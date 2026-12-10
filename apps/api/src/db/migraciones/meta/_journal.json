@@ -15,6 +15,20 @@
       "when": 1796838257768,
       "tag": "0001_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796907948503,
+      "tag": "0002_ventas",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796907949029,
+      "tag": "0003_ventas_auditoria",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,14 @@ import { CambiarClave } from './paginas/ingreso/CambiarClave';
 import { Ingresar } from './paginas/ingreso/Ingresar';
 import { SegundoFactor } from './paginas/ingreso/SegundoFactor';
 import { Modulo } from './paginas/Modulo';
+import { Clientes } from './paginas/ventas/Clientes';
+import { Cobros } from './paginas/ventas/Cobros';
+import { Comprobantes } from './paginas/ventas/Comprobantes';
+import { CuentaCorriente } from './paginas/ventas/CuentaCorriente';
+import { PlanFacturacion } from './paginas/ventas/PlanFacturacion';
+import { Proyectada } from './paginas/ventas/Proyectada';
+import { Retenciones } from './paginas/ventas/Retenciones';
+import { Ventas } from './paginas/ventas/Ventas';
 
 // La pantalla de tipo de cambio trae la librería de gráficos: se carga recién cuando se abre.
 const TipoCambio = lazy(() => import('./paginas/admin/TipoCambio').then((m) => ({ default: m.TipoCambio })));
@@ -30,6 +38,15 @@ export function App() {
       >
         <Route index element={<Inicio />} />
         <Route path="m/:codigo" element={<Modulo />} />
+        <Route path="ventas" element={<Ventas />}>
+          <Route index element={<PlanFacturacion />} />
+          <Route path="comprobantes" element={<Comprobantes />} />
+          <Route path="cobros" element={<Cobros />} />
+          <Route path="cuenta-corriente" element={<CuentaCorriente />} />
+          <Route path="proyectada" element={<Proyectada />} />
+          <Route path="retenciones" element={<Retenciones />} />
+          <Route path="clientes" element={<Clientes />} />
+        </Route>
         <Route path="admin/usuarios" element={<Usuarios />} />
         <Route path="admin/roles" element={<Roles />} />
         <Route path="admin/sociedades" element={<Sociedades />} />

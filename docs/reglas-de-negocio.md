@@ -21,6 +21,20 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Cotización vigente = la última con fecha anterior o igual | Para días sin cotización (fines de semana) | `packages/dominio/src/moneda.ts` |
 | Ingreso con usuario y clave propios + 2FA | Falta saber si todos tienen Microsoft 365 | ADR 0004 |
 
+## Ventas y cobranzas (tomadas por defecto, a confirmar)
+
+| Regla | Por qué | Dónde |
+| --- | --- | --- |
+| Los saldos de clientes se llevan en la moneda de la sociedad (pesos en Argentina) | Una factura en USD se emite a un tipo de cambio y se cobra en pesos a otro | `packages/dominio/src/ventas.ts` |
+| Un cobro cancela lo recibido más las retenciones (IVA, Ganancias, SUSS, IIBB) | Las retenciones son pago a cuenta del cliente | `totalCancelado` |
+| Diferencia menor a $1 = saldada | Redondeos de transferencias | `TOLERANCIA_SALDO` |
+| Si se cobró más que lo facturado → falta emitir ND por diferencia de cambio; si se cobró menos → cobro parcial o falta NC | Igual que el Tablero de facturación | `facturasConSaldo` |
+| Cuota sin factura del mes actual o anterior = pendiente de facturar; de un mes futuro = por facturar | Igual que el Tablero | `estadoCuota` |
+| Vencimiento por defecto = fecha de emisión + plazo de pago del cliente (30 días si no se cargó) | El Tablero usaba "Plazos de pago.json" | `clientes.plazo_pago_dias` |
+| Tipo de cambio propuesto en facturas en USD: BNA vendedor del día anterior a la emisión; en cobros, BNA vendedor del día anterior al pago (a confirmar: ¿billete o divisa?) | Regla de cobro confirmada; la cotización exacta, a confirmar | `FormComprobante.tsx`, `Cobros.tsx` |
+| Cobranza proyectada: facturas a su vencimiento; cuotas sin facturar al 1.º del mes + plazo de pago | Igual que la pestaña Flujo del Tablero | `cobranzaProyectada` |
+| Un servicio puede tener más de una cuota en el mismo mes | En el Gantt, Edenor tiene dos cuotas en nov-26 | `cuotas` sin índice único |
+
 ## Costo hora teórico (pendiente: pregunta 11)
 
 Implementado en `packages/dominio/src/costo-hora.ts`, con todos los parámetros configurables:
@@ -39,3 +53,4 @@ Ver el documento de propuesta. Las que bloquean módulos:
 2. Qué necesita el estudio contable y en qué formato.
 3. Tipo de cambio oficial de gestión.
 4. Ingreso con Microsoft.
+5. **Clientes de Paraguay, Ecuador y Uruguay** (Claro, Momentum, ReybanPac, SuMedico en el Gantt): ¿los factura Pizquiz desde Argentina (factura E de exportación) u otra sociedad? Hasta que se confirme, la importación del Gantt no los carga y lo avisa.

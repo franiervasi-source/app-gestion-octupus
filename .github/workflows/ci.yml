@@ -25,7 +25,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://octupus:octupus@localhost:5432/octupus_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -47,19 +47,24 @@ jobs:
     name: Scripts de servidor (réplica, respaldos, vigía)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Shellcheck
         run: shellcheck -S warning infra/lightsail/*.sh infra/lightsail/servidor/*.sh infra/lightsail/servidor/scripts/*.sh infra/lightsail/servidor/postgres/*.sh infra/scripts/*.sh
       - name: Réplica, archivo de WAL, restauración a un momento y promoción (PostgreSQL 16 real)
         run: |
+          # PostgreSQL 16 desde el repositorio oficial (la imagen de Ubuntu del runner puede traer otra versión)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           sudo apt-get install -y -qq postgresql-16 >/dev/null
-          sudo chmod -R a+rX "$GITHUB_WORKSPACE"
-          sudo -u postgres bash infra/lightsail/test/prueba-base.sh
+          # El usuario postgres no puede entrar a /home/runner: la prueba corre desde una copia
+          cp -r infra /tmp/infra && sudo chmod -R a+rX /tmp/infra
+          cd /tmp && sudo -u postgres bash /tmp/infra/lightsail/test/prueba-base.sh
 
   imagen:
     name: Imagen Docker
     runs-on: ubuntu-latest
     needs: verificar
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: docker build -t app-gestion-octupus:${{ github.sha }} .
