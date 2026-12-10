@@ -9,6 +9,7 @@ import { ValidarZod } from '../../comun/zod.pipe';
 import { cuentas, cuentasTesoreria, movimientosTesoreria, reglasRubro, rubrosGestion } from '../../db/esquema';
 import { VentasService } from '../ventas/ventas.service';
 import { CajaService } from './caja.service';
+import { ErpService } from './erp.service';
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
 const opcional = z.string().trim().optional().nullable();
@@ -36,6 +37,7 @@ export class CajaController {
     private readonly dbs: DbService,
     private readonly caja: CajaService,
     private readonly ventas: VentasService,
+    private readonly erp: ErpService,
   ) {}
 
   private sociedad(u: UsuarioSesion, soc: string | undefined, permiso: string) {
@@ -150,9 +152,9 @@ export class CajaController {
 
   @Get('gestion/eerr')
   @RequierePermiso('gestion:ver')
-  eerr(@Usuario() u: UsuarioSesion, @SociedadElegida() soc: string | undefined, @Query(new ValidarZod(z.object({ anio: z.coerce.number().int().min(2000).max(2100), moneda: z.enum(['local', 'USD']).default('local') }))) q: { anio: number; moneda: 'local' | 'USD' }) {
+  eerr(@Usuario() u: UsuarioSesion, @SociedadElegida() soc: string | undefined, @Query(new ValidarZod(z.object({ anio: z.coerce.number().int().min(2000).max(2100), moneda: z.enum(['local', 'USD']).default('local'), fuente: z.enum(['caja', 'erp']).default('caja') }))) q: { anio: number; moneda: 'local' | 'USD'; fuente: 'caja' | 'erp' }) {
     if (soc && !tienePermiso(u, 'gestion:ver', soc)) throw new ForbiddenException('No tenés permiso en esta sociedad');
-    return this.caja.eerr(soc, q.anio, q.moneda);
+    return q.fuente === 'erp' ? this.erp.eerr(soc, q.anio, q.moneda) : this.caja.eerr(soc, q.anio, q.moneda);
   }
 
   /** Lo que ve un accionista: resultado del año, caja, lo que hay por cobrar y los principales clientes. En dólares. */
