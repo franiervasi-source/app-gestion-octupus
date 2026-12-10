@@ -74,6 +74,17 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Un cheque recibido mueve el banco al acreditarse, no al depositarse; el emitido, al debitarse | `movimientoDeCheque` |
 | Las suscripciones y rescates de fondos van al rubro Transferencias › Entre cuentas propias (no suman al resultado); la ganancia del fondo se ve en la pantalla de fondos, no en el EERR | `TesoreriaController.operar` |
 
+## Recursos humanos (tomadas por defecto, a confirmar)
+
+| Regla | Dónde |
+| --- | --- |
+| Vacaciones (LCT art. 150): antigüedad al 31/12; hasta 5 años (inclusive) 14 días corridos, más de 5 hasta 10 años 21, más de 10 hasta 20 años 28, más de 20 años 35 | `diasVacaciones` |
+| Quien trabajó menos de la mitad de los días hábiles del año (art. 153): 1 día cada 20 trabajados; los días hábiles se estiman como 5 de cada 7 corridos | `diasVacaciones` |
+| Las vacaciones tomadas se imputan al año indicado en la licencia | `saldoVacaciones` |
+| Días trabajados vacíos en las novedades = mes completo | `Novedades.tsx` |
+| Al importar el payroll se toma el "Sueldo Bruto Recibo" de cada hoja mensual (no las de VAC/SAC); si hay dos hojas del mismo mes, vale la última del archivo | `periodoDeHoja`, `ImportarPayroll` |
+| El historial de sueldos queda en la auditoría con sus importes: la auditoría solo la ve Administración | migración 0015 |
+
 ## Costo hora teórico (pendiente: pregunta 11)
 
 Implementado en `packages/dominio/src/costo-hora.ts`, con todos los parámetros configurables:

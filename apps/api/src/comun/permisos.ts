@@ -29,8 +29,8 @@ export const MODULOS: DefinicionModulo[] = [
   {
     codigo: 'rrhh',
     nombre: 'Recursos humanos',
-    descripcion: 'Legajos, licencias, liquidaciones',
-    estado: 'en_construccion',
+    descripcion: 'Legajos, sueldos, licencias, vacaciones y novedades de liquidación',
+    estado: 'disponible',
     permisos: [...estandar('rrhh'), { codigo: 'rrhh:ver_sueldos', nombre: 'Ver sueldos y liquidaciones' }],
   },
   { codigo: 'maestros', nombre: 'Configuración de negocio', descripcion: 'Clientes, proveedores, plan de cuentas, mapeo de conceptos, parámetros de costo', estado: 'en_construccion', permisos: estandar('maestros') },
