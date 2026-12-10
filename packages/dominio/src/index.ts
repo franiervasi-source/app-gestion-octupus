@@ -2,3 +2,4 @@ export * from './costo-hora';
 export * from './moneda';
 export * from './participacion';
 export * from './ventas';
+export * from './contabilidad';

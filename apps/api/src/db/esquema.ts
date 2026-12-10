@@ -308,3 +308,78 @@ export const cobrosAplicaciones = pgTable('cobros_aplicaciones', {
   importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
   ...trazabilidad,
 });
+
+// ───────────────────────── Contabilidad ─────────────────────────
+
+/** Plan de cuentas de cada sociedad. Solo las cuentas imputables reciben asientos. */
+export const cuentas = pgTable(
+  'cuentas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    codigo: text('codigo').notNull(), // 1.1.02.01
+    nombre: text('nombre').notNull(),
+    tipo: text('tipo').notNull(), // activo, pasivo, patrimonio, ingreso, egreso
+    imputable: boolean('imputable').notNull().default(true),
+    /** Rubro del EERR de gestión (ej. "RRHH > Sueldos"). */
+    rubroGestion: text('rubro_gestion'),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('cuentas_sociedad_codigo').on(t.sociedadId, t.codigo)],
+);
+
+/** Qué cuenta usa cada asiento automático en cada sociedad. */
+export const cuentasAutomaticas = pgTable(
+  'cuentas_automaticas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    clave: text('clave').notNull(),
+    cuentaId: uuid('cuenta_id').notNull().references(() => cuentas.id),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('cuentas_automaticas_clave').on(t.sociedadId, t.clave)],
+);
+
+export const asientos = pgTable(
+  'asientos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    ejercicio: integer('ejercicio').notNull(),
+    /** Correlativo por sociedad y ejercicio (libro diario). */
+    numero: integer('numero').notNull(),
+    fecha: date('fecha').notNull(),
+    descripcion: text('descripcion').notNull(),
+    origen: text('origen').notNull().default('manual'), // manual, comprobante, cobro, anulacion
+    origenId: uuid('origen_id'),
+    anulaA: uuid('anula_a'),
+    anulado: boolean('anulado').notNull().default(false),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('asientos_numero').on(t.sociedadId, t.ejercicio, t.numero), index('asientos_fecha').on(t.sociedadId, t.fecha), index('asientos_origen').on(t.origen, t.origenId)],
+);
+
+export const asientosLineas = pgTable(
+  'asientos_lineas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    asientoId: uuid('asiento_id').notNull().references(() => asientos.id),
+    orden: integer('orden').notNull(),
+    cuentaId: uuid('cuenta_id').notNull().references(() => cuentas.id),
+    debe: numeric('debe', { precision: 18, scale: 2 }).notNull().default('0'),
+    haber: numeric('haber', { precision: 18, scale: 2 }).notNull().default('0'),
+    detalle: text('detalle'),
+    ...trazabilidad,
+  },
+  (t) => [index('asientos_lineas_asiento').on(t.asientoId), index('asientos_lineas_cuenta').on(t.cuentaId)],
+);
+
+/** Hasta qué fecha está cerrada la contabilidad de una sociedad: no se puede registrar antes. */
+export const cierresContables = pgTable('cierres_contables', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sociedadId: uuid('sociedad_id').notNull().unique().references(() => sociedades.id),
+  cerradoHasta: date('cerrado_hasta').notNull(),
+  ...trazabilidad,
+});

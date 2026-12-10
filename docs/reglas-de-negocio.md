@@ -35,6 +35,20 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Cobranza proyectada: facturas a su vencimiento; cuotas sin facturar al 1.º del mes + plazo de pago | Igual que la pestaña Flujo del Tablero | `cobranzaProyectada` |
 | Un servicio puede tener más de una cuota en el mismo mes | En el Gantt, Edenor tiene dos cuotas en nov-26 | `cuotas` sin índice único |
 
+## Contabilidad (tomadas por defecto, a validar con el estudio contable)
+
+| Regla | Dónde |
+| --- | --- |
+| Plan de cuentas base argentino de 5 capítulos (activo, pasivo, patrimonio neto, resultados positivos y negativos), con rubros del EERR de gestión | `modulos/contabilidad/plan-base.ts` |
+| Factura: Deudores por ventas (D) a Ventas de servicios + IVA débito fiscal (H), en pesos al tipo de cambio de la factura | `asientoDeComprobante` |
+| Factura E: a Ventas de servicios al exterior, sin IVA | ídem |
+| Nota de débito: al haber Diferencias de cambio positivas (se asume que las ND son por diferencia de cambio) | ídem |
+| Nota de crédito: contraasiento de una factura (descuenta Ventas de servicios) | ídem |
+| Cobro: Banco + cada retención sufrida a su cuenta (D) a Deudores por ventas (H). Banco por defecto: BBVA (hasta que exista el módulo de Caja y bancos) | `asientoDeCobro` |
+| Numeración correlativa por sociedad y ejercicio (año calendario), sin huecos | `ContabilidadService.registrar` |
+| Las líneas de un asiento no se modifican ni se borran: se anula con un contraasiento con fecha de hoy | trigger `asientos_lineas_inmutables` |
+| Con la contabilidad cerrada hasta una fecha no se registran asientos, facturas ni cobros anteriores | `cierres_contables` |
+
 ## Costo hora teórico (pendiente: pregunta 11)
 
 Implementado en `packages/dominio/src/costo-hora.ts`, con todos los parámetros configurables:
@@ -53,4 +67,5 @@ Ver el documento de propuesta. Las que bloquean módulos:
 2. Qué necesita el estudio contable y en qué formato.
 3. Tipo de cambio oficial de gestión.
 4. Ingreso con Microsoft.
+6. **Estudio contable**: validar el plan de cuentas base y los asientos automáticos de la tabla de contabilidad; confirmar si las ND son siempre por diferencia de cambio.
 5. **Clientes de Paraguay, Ecuador y Uruguay** (Claro, Momentum, ReybanPac, SuMedico en el Gantt): ¿los factura Pizquiz desde Argentina (factura E de exportación) u otra sociedad? Hasta que se confirme, la importación del Gantt no los carga y lo avisa.
