@@ -32,7 +32,7 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Si se cobró más que lo facturado → falta emitir ND por diferencia de cambio; si se cobró menos → cobro parcial o falta NC | Igual que el Tablero de facturación | `facturasConSaldo` |
 | Cuota sin factura del mes actual o anterior = pendiente de facturar; de un mes futuro = por facturar | Igual que el Tablero | `estadoCuota` |
 | Vencimiento por defecto = fecha de emisión + plazo de pago del cliente (30 días si no se cargó) | El Tablero usaba "Plazos de pago.json" | `clientes.plazo_pago_dias` |
-| Tipo de cambio propuesto en facturas en USD: BNA vendedor del día hábil anterior a la emisión (DOF en México) | Criterio habitual; se puede cambiar en cada factura | `FormComprobante.tsx` |
+| Tipo de cambio propuesto en facturas en USD: BNA vendedor del día anterior a la emisión; en cobros, BNA vendedor del día anterior al pago (a confirmar: ¿billete o divisa?) | Regla de cobro confirmada; la cotización exacta, a confirmar | `FormComprobante.tsx`, `Cobros.tsx` |
 | Cobranza proyectada: facturas a su vencimiento; cuotas sin facturar al 1.º del mes + plazo de pago | Igual que la pestaña Flujo del Tablero | `cobranzaProyectada` |
 | Un servicio puede tener más de una cuota en el mismo mes | En el Gantt, Edenor tiene dos cuotas en nov-26 | `cuotas` sin índice único |
 
