@@ -51,9 +51,16 @@ export const CUENTAS_AUTOMATICAS = {
   ret_ganancias: 'Retenciones de Ganancias sufridas',
   ret_suss: 'Retenciones de SUSS sufridas',
   ret_iibb: 'Retenciones de IIBB sufridas',
+  proveedores: 'Proveedores',
+  iva_credito: 'IVA crédito fiscal',
+  percepcion_iva: 'Percepciones de IVA sufridas',
+  percepcion_iibb: 'Percepciones de IIBB sufridas',
+  retenciones_a_depositar: 'Retenciones practicadas a depositar (SICORE)',
 } as const;
 export type ClaveCuenta = keyof typeof CUENTAS_AUTOMATICAS;
 export type MapaCuentas = Record<ClaveCuenta, string>;
+export const CLAVES_VENTAS: ClaveCuenta[] = ['deudores_ventas', 'ventas', 'ventas_exterior', 'iva_debito', 'dif_cambio_positiva', 'banco', 'ret_iva', 'ret_ganancias', 'ret_suss', 'ret_iibb'];
+export const CLAVES_COMPRAS: ClaveCuenta[] = ['proveedores', 'iva_credito', 'percepcion_iva', 'percepcion_iibb', 'retenciones_a_depositar', 'banco'];
 
 const local = (v: Decimal.Value, tc: Decimal.Value) => new Decimal(v).times(tc).toDecimalPlaces(2);
 
@@ -121,4 +128,34 @@ export function sumasYSaldos(lineas: { cuentaId: string; debe: Decimal.Value; ha
     const s = debe.minus(haber);
     return { cuentaId, debe, haber, saldoDeudor: s.gt(0) ? s : new Decimal(0), saldoAcreedor: s.lt(0) ? s.neg() : new Decimal(0) };
   });
+}
+
+/**
+ * Asiento de una factura recibida: Gasto (neto + no gravado) + IVA crédito + percepciones (D) a Proveedores (H).
+ * Una nota de crédito recibida es el inverso.
+ */
+export function asientoDeFacturaCompra(f: { tipo: 'FC' | 'NC' | 'ND'; tipoCambio: Decimal.Value; iva: Decimal.Value; percepcionIva: Decimal.Value; percepcionIibb: Decimal.Value; totalLocal: Decimal.Value; numero: string; proveedor: string; cuentaGastoId: string }, m: Pick<MapaCuentas, 'proveedores' | 'iva_credito' | 'percepcion_iva' | 'percepcion_iibb'>): LineaAsiento[] {
+  const det = `${f.tipo} ${f.numero} ${f.proveedor}`;
+  const total = new Decimal(f.totalLocal);
+  const iva = local(f.iva, f.tipoCambio);
+  const pIva = local(f.percepcionIva, f.tipoCambio);
+  const pIibb = local(f.percepcionIibb, f.tipoCambio);
+  const gasto = total.minus(iva).minus(pIva).minus(pIibb);
+  const lineas: LineaAsiento[] = [{ cuentaId: f.cuentaGastoId, debe: gasto.toFixed(2), haber: '0', detalle: det }];
+  if (iva.gt(0)) lineas.push({ cuentaId: m.iva_credito, debe: iva.toFixed(2), haber: '0', detalle: det });
+  if (pIva.gt(0)) lineas.push({ cuentaId: m.percepcion_iva, debe: pIva.toFixed(2), haber: '0', detalle: det });
+  if (pIibb.gt(0)) lineas.push({ cuentaId: m.percepcion_iibb, debe: pIibb.toFixed(2), haber: '0', detalle: det });
+  lineas.push({ cuentaId: m.proveedores, debe: '0', haber: total.toFixed(2), detalle: det });
+  return f.tipo === 'NC' ? contraasiento(lineas) : lineas;
+}
+
+/** Asiento de un pago a proveedor: Proveedores (D) a Banco + Retenciones practicadas a depositar (H). */
+export function asientoDePago(p: { pagado: Decimal.Value; retGanancias: Decimal.Value; retIva: Decimal.Value; retIibb: Decimal.Value; retSuss: Decimal.Value; numero: string | null; proveedor: string; cuentaBancoId?: string | null }, m: Pick<MapaCuentas, 'proveedores' | 'banco' | 'retenciones_a_depositar'>): LineaAsiento[] {
+  const det = `Pago ${p.numero ?? ''} ${p.proveedor}`.replace(/\s+/g, ' ').trim();
+  const ret = new Decimal(p.retGanancias).plus(p.retIva).plus(p.retIibb).plus(p.retSuss);
+  const total = ret.plus(p.pagado);
+  const lineas: LineaAsiento[] = [{ cuentaId: m.proveedores, debe: total.toFixed(2), haber: '0', detalle: det }];
+  if (new Decimal(p.pagado).gt(0)) lineas.push({ cuentaId: p.cuentaBancoId || m.banco, debe: '0', haber: new Decimal(p.pagado).toFixed(2), detalle: det });
+  if (ret.gt(0)) lineas.push({ cuentaId: m.retenciones_a_depositar, debe: '0', haber: ret.toFixed(2), detalle: det });
+  return lineas;
 }

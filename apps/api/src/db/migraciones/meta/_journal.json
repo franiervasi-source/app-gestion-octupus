@@ -57,6 +57,20 @@
       "when": 1796908753954,
       "tag": "0007_caja_gestion_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796909435580,
+      "tag": "0008_compras",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796909436134,
+      "tag": "0009_compras_auditoria",
+      "breakpoints": true
     }
   ]
 }

@@ -114,7 +114,7 @@ export class ContabilidadController {
     const [a] = await this.dbs.db.select().from(asientos).where(eq(asientos.id, id));
     if (!a) throw new NotFoundException('Asiento inexistente');
     if (!tienePermiso(u, 'contabilidad:aprobar', a.sociedadId)) throw new ForbiddenException('No tenés permiso en esta sociedad');
-    if (a.origen !== 'manual') throw new BadRequestException('Este asiento lo generó un comprobante o un cobro: se anula anulando ese comprobante o cobro en Ventas');
+    if (a.origen !== 'manual') throw new BadRequestException('Este asiento lo generó un comprobante, cobro o pago: se anula anulándolo en Ventas o en Compras');
     return this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => this.conta.anular(tx, id));
   }
 
