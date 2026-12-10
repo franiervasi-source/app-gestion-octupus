@@ -8,12 +8,13 @@ echo "== $(date -Is) arranque de $ROL"
 export DEBIAN_FRONTEND=noninteractive
 # En el primer arranque Ubuntu suele tener apt ocupado (cloud-init, actualizaciones automáticas): se espera hasta 15 minutos
 APT="apt-get -o DPkg::Lock::Timeout=900 -y -qq"
-reintentar() { local i; for i in 1 2 3 4 5; do "$@" && return 0; echo "falló ($i): $*"; sleep 15; done; return 1; }
+reintentar() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do "$@" && return 0; echo "falló ($i): $*"; sleep 30; done; return 1; }
 
 echo "== Agente de Systems Manager"
 snap remove amazon-ssm-agent >/dev/null 2>&1 || true
 reintentar curl -fsSL "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/debian_amd64/amazon-ssm-agent.deb" -o /tmp/ssm.deb
-reintentar dpkg -i /tmp/ssm.deb >/dev/null
+# apt (no dpkg) para esperar el bloqueo que tiene Ubuntu en el primer arranque
+reintentar $APT install /tmp/ssm.deb >/dev/null
 systemctl stop amazon-ssm-agent || true
 reintentar amazon-ssm-agent -register -code "$ACTIVACION_CODIGO" -id "$ACTIVACION_ID" -region "$REGION_SSM" -y
 systemctl enable --now amazon-ssm-agent
