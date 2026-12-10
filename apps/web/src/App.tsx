@@ -31,6 +31,10 @@ import { LibroDiario } from './paginas/contabilidad/LibroDiario';
 import { Mayor } from './paginas/contabilidad/Mayor';
 import { PlanDeCuentas } from './paginas/contabilidad/PlanDeCuentas';
 import { SumasYSaldos } from './paginas/contabilidad/SumasYSaldos';
+import { Legajos } from './paginas/rrhh/Legajos';
+import { Licencias } from './paginas/rrhh/Licencias';
+import { Novedades } from './paginas/rrhh/Novedades';
+import { Rrhh } from './paginas/rrhh/Rrhh';
 import { Clientes } from './paginas/ventas/Clientes';
 import { Cobros } from './paginas/ventas/Cobros';
 import { Comprobantes } from './paginas/ventas/Comprobantes';
@@ -67,6 +71,11 @@ export function App() {
           <Route path="iva" element={<IvaCompras />} />
           <Route path="retenciones" element={<RetencionesPracticadas />} />
           <Route path="proveedores" element={<Proveedores />} />
+        </Route>
+        <Route path="rrhh" element={<Rrhh />}>
+          <Route index element={<Legajos />} />
+          <Route path="licencias" element={<Licencias />} />
+          <Route path="novedades" element={<Novedades />} />
         </Route>
         <Route path="caja" element={<Caja />}>
           <Route index element={<Movimientos />} />

@@ -3,6 +3,7 @@ import { ComunModule } from './comun/comun.module';
 import { PlataformaModule } from './modulos/plataforma/plataforma.module';
 import { CajaModule } from './modulos/caja/caja.module';
 import { ComprasModule } from './modulos/compras/compras.module';
+import { RrhhModule } from './modulos/rrhh/rrhh.module';
 import { ContabilidadModule } from './modulos/contabilidad/contabilidad.module';
 import { VentasModule } from './modulos/ventas/ventas.module';
 import { SaludController } from './salud.controller';
@@ -12,7 +13,7 @@ import { SaludController } from './salud.controller';
  * cuando se construye. Ver docs/adr/0001-monolito-modular.md.
  */
 @Module({
-  imports: [ComunModule, PlataformaModule, VentasModule, ContabilidadModule, CajaModule, ComprasModule],
+  imports: [ComunModule, PlataformaModule, VentasModule, ContabilidadModule, CajaModule, ComprasModule, RrhhModule],
   controllers: [SaludController],
 })
 export class AppModule {}

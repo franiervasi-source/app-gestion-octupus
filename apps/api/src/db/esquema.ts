@@ -651,3 +651,92 @@ export const escalasGanancias = pgTable(
   },
   (t) => [uniqueIndex('escalas_ganancias_tramo').on(t.escala, t.vigenteDesde, t.desde)],
 );
+
+// ───────────────────────── Recursos humanos ─────────────────────────
+
+export const empleados = pgTable(
+  'empleados',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    nombre: text('nombre').notNull(), // como figura en el recibo: APELLIDO NOMBRE
+    cuil: text('cuil'),
+    fechaIngreso: date('fecha_ingreso').notNull(),
+    fechaEgreso: date('fecha_egreso'),
+    puesto: text('puesto'),
+    area: text('area'),
+    modalidad: text('modalidad').notNull().default('dependencia'), // dependencia, autonomo, exterior
+    convenio: text('convenio'),
+    categoria: text('categoria'),
+    email: text('email'),
+    cbu: text('cbu'),
+    obraSocial: text('obra_social'),
+    notas: text('notas'),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('empleados_sociedad_nombre').on(t.sociedadId, sql`lower(${t.nombre})`)],
+);
+
+/** Sueldo bruto con vigencia. Solo lo ven quienes tienen el permiso rrhh:ver_sueldos. */
+export const sueldos = pgTable(
+  'sueldos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    empleadoId: uuid('empleado_id').notNull().references(() => empleados.id),
+    vigenteDesde: date('vigente_desde').notNull(),
+    bruto: numeric('bruto', { precision: 18, scale: 2 }).notNull(),
+    moneda: varchar('moneda', { length: 3 }).notNull().default('ARS').references(() => monedas.codigo),
+    motivo: text('motivo'),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('sueldos_vigencia').on(t.empleadoId, t.vigenteDesde)],
+);
+
+export const licencias = pgTable(
+  'licencias',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    empleadoId: uuid('empleado_id').notNull().references(() => empleados.id),
+    tipo: text('tipo').notNull(), // vacaciones, enfermedad, estudio, maternidad, paternidad, matrimonio, fallecimiento, sin_goce, otra
+    desde: date('desde').notNull(),
+    hasta: date('hasta').notNull(),
+    /** Para vacaciones: año al que corresponden. */
+    anio: integer('anio'),
+    estado: text('estado').notNull().default('solicitada'), // solicitada, aprobada, rechazada
+    nota: text('nota'),
+    ...trazabilidad,
+  },
+  (t) => [index('licencias_empleado').on(t.empleadoId, t.desde)],
+);
+
+/** Novedades del mes que el estudio contable necesita para liquidar. */
+export const novedades = pgTable(
+  'novedades',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    empleadoId: uuid('empleado_id').notNull().references(() => empleados.id),
+    periodo: varchar('periodo', { length: 7 }).notNull(), // AAAA-MM
+    diasTrabajados: integer('dias_trabajados'),
+    horasExtra50: numeric('horas_extra_50', { precision: 8, scale: 2 }).notNull().default('0'),
+    horasExtra100: numeric('horas_extra_100', { precision: 8, scale: 2 }).notNull().default('0'),
+    ausencias: integer('ausencias').notNull().default(0),
+    adelantos: numeric('adelantos', { precision: 18, scale: 2 }).notNull().default('0'),
+    bonos: numeric('bonos', { precision: 18, scale: 2 }).notNull().default('0'),
+    comisiones: numeric('comisiones', { precision: 18, scale: 2 }).notNull().default('0'),
+    observaciones: text('observaciones'),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('novedades_periodo').on(t.empleadoId, t.periodo)],
+);
+
+export const cierresNovedades = pgTable(
+  'cierres_novedades',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    periodo: varchar('periodo', { length: 7 }).notNull(),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('cierres_novedades_periodo').on(t.sociedadId, t.periodo)],
+);
