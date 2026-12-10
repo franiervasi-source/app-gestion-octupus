@@ -25,7 +25,7 @@ export const MODULOS: DefinicionModulo[] = [
   { codigo: 'caja', nombre: 'Caja y bancos', descripcion: 'Cuentas, movimientos, extractos y su clasificación', estado: 'disponible', permisos: estandar('caja') },
   { codigo: 'compras', nombre: 'Compras y pagos', descripcion: 'Proveedores, facturas recibidas, pagos, IVA compras y retenciones practicadas', estado: 'disponible', permisos: estandar('compras') },
   { codigo: 'comercial', nombre: 'Oportunidades y cotización', descripcion: 'Pipeline, forecast, cotizador', estado: 'en_construccion', permisos: estandar('comercial') },
-  { codigo: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Asignaciones, imputación, ocupación, costo real', estado: 'en_construccion', permisos: estandar('proyectos') },
+  { codigo: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Proyectos, contrato mensual, horas entregadas, ocupación y margen real', estado: 'disponible', permisos: estandar('proyectos') },
   {
     codigo: 'rrhh',
     nombre: 'Recursos humanos',

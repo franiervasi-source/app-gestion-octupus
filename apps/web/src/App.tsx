@@ -24,6 +24,7 @@ import { IvaCompras } from './paginas/compras/IvaCompras';
 import { Pagos } from './paginas/compras/Pagos';
 import { Proveedores } from './paginas/compras/Proveedores';
 import { RetencionesPracticadas } from './paginas/compras/RetencionesPracticadas';
+import { CargaHoras, ListaProyectos, MargenReal, Proyectos, TableroProyectos } from './paginas/proyectos/Proyectos';
 import { Configuracion } from './paginas/contabilidad/Configuracion';
 import { Contabilidad } from './paginas/contabilidad/Contabilidad';
 import { IvaVentas } from './paginas/contabilidad/IvaVentas';
@@ -76,6 +77,12 @@ export function App() {
           <Route index element={<Legajos />} />
           <Route path="licencias" element={<Licencias />} />
           <Route path="novedades" element={<Novedades />} />
+        </Route>
+        <Route path="proyectos" element={<Proyectos />}>
+          <Route index element={<TableroProyectos />} />
+          <Route path="horas" element={<CargaHoras />} />
+          <Route path="margen" element={<MargenReal />} />
+          <Route path="lista" element={<ListaProyectos />} />
         </Route>
         <Route path="caja" element={<Caja />}>
           <Route index element={<Movimientos />} />
