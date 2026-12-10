@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -10,6 +11,8 @@ export function configurarApp(app: INestApplication): void {
   const http = app.getHttpAdapter().getInstance();
   http.set('trust proxy', 1);
   http.disable('x-powered-by');
+  // Las importaciones (extractos, Gantt) mandan miles de filas en un pedido
+  (app as NestExpressApplication).useBodyParser('json', { limit: '10mb' });
   app.use(helmet());
   app.use(cookieParser());
   app.setGlobalPrefix('api');

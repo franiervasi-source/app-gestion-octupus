@@ -11,6 +11,10 @@ import { CambiarClave } from './paginas/ingreso/CambiarClave';
 import { Ingresar } from './paginas/ingreso/Ingresar';
 import { SegundoFactor } from './paginas/ingreso/SegundoFactor';
 import { Modulo } from './paginas/Modulo';
+import { Caja } from './paginas/caja/Caja';
+import { Cuentas } from './paginas/caja/Cuentas';
+import { Movimientos } from './paginas/caja/Movimientos';
+import { Rubros } from './paginas/caja/Rubros';
 import { Configuracion } from './paginas/contabilidad/Configuracion';
 import { Contabilidad } from './paginas/contabilidad/Contabilidad';
 import { IvaVentas } from './paginas/contabilidad/IvaVentas';
@@ -28,6 +32,8 @@ import { Retenciones } from './paginas/ventas/Retenciones';
 import { Ventas } from './paginas/ventas/Ventas';
 
 // La pantalla de tipo de cambio trae la librería de gráficos: se carga recién cuando se abre.
+const EerrGestion = lazy(() => import('./paginas/gestion/Eerr').then((m) => ({ default: m.EerrGestion })));
+const Accionistas = lazy(() => import('./paginas/gestion/Accionistas').then((m) => ({ default: m.Accionistas })));
 const TipoCambio = lazy(() => import('./paginas/admin/TipoCambio').then((m) => ({ default: m.TipoCambio })));
 
 export function App() {
@@ -45,6 +51,13 @@ export function App() {
       >
         <Route index element={<Inicio />} />
         <Route path="m/:codigo" element={<Modulo />} />
+        <Route path="caja" element={<Caja />}>
+          <Route index element={<Movimientos />} />
+          <Route path="cuentas" element={<Cuentas />} />
+          <Route path="rubros" element={<Rubros />} />
+        </Route>
+        <Route path="gestion" element={<Suspense fallback={<p className="text-texto-suave">Cargando…</p>}><EerrGestion /></Suspense>} />
+        <Route path="gestion/accionistas" element={<Suspense fallback={<p className="text-texto-suave">Cargando…</p>}><Accionistas /></Suspense>} />
         <Route path="contabilidad" element={<Contabilidad />}>
           <Route index element={<LibroDiario />} />
           <Route path="mayor" element={<Mayor />} />

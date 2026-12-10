@@ -78,6 +78,34 @@ export async function sembrar(url: string, adminEmail?: string): Promise<{ clave
       await db.insert(e.cuentasAutomaticas).values(filas).onConflictDoNothing();
     }
 
+    // Rubros del EERR de gestión (los de clientes se crean al importar movimientos)
+    const RUBROS: [string, string[], boolean?][] = [
+      ['RRHH', ['Sueldos', 'Sueldos Estructura', 'Salud Laboral', 'AFIP 931', 'Salarios Exterior', 'Despidos / Renuncias', 'Autónomos', 'Merchandising', 'Ventas', 'Transferencias']],
+      ['Bancos', ['Comisión Bancaria', 'Mantenimiento cuenta', 'Tarjeta BBVA', 'Tarjeta Galicia', 'Tarjeta AMEX']],
+      ['Impuestos', ['Deb. Y Cred.', 'IVA', 'Percepción IVA', 'SICORE', 'Internos', 'IIBB', 'Ganancias', 'Bienes Personales']],
+      ['Oficinas', ['Alquiler', 'Expensas', 'Edenor', 'Flow', 'Limpieza', 'Dispenser', 'Librería', 'Computadoras', 'Mudanza']],
+      ['Seguros', ['ENACOM']],
+      ['Sistemas', ['Applysys', 'Microsoft']],
+      ['Ventas', ['Marketing', 'Reintegros', 'Clientes', 'Comisiones terceros']],
+      ['Legales / Contables', ['Honorarios Velazquez', 'Abogados', 'Certificación Contable', 'Certificación Marca', 'Consejo Cs. Econ.']],
+      ['Gastos', ['Otros gastos']],
+      ['Pagos', ['No Gastos'], true],
+      ['Transferencias', ['Entre cuentas propias', 'Aportes de accionistas'], true],
+    ];
+    const ORDEN = ['Ingresos', 'RRHH', 'Bancos', 'Impuestos', 'Oficinas', 'Seguros', 'Sistemas', 'Ventas', 'Legales / Contables', 'Gastos', 'Financieros', 'Pagos', 'Transferencias'];
+    await db.insert(e.rubrosGestion).values(RUBROS.flatMap(([categoria, subs, excluir]) => subs.map((subcategoria) => ({ categoria, subcategoria, orden: (ORDEN.indexOf(categoria) + 1) * 10, excluirDelResultado: !!excluir })))).onConflictDoNothing();
+
+    // Bancos y caja de las sociedades argentinas, con su cuenta contable
+    for (const soc of await db.select().from(e.sociedades).where(eq(e.sociedades.pais, 'AR'))) {
+      const plan = await db.select().from(e.cuentas).where(eq(e.cuentas.sociedadId, soc.id));
+      const cc = (codigo: string) => plan.find((c) => c.codigo === codigo)?.id ?? null;
+      await db.insert(e.cuentasTesoreria).values([
+        { sociedadId: soc.id, nombre: 'BBVA', tipo: 'banco', cuentaContableId: cc('1.1.01.10') },
+        { sociedadId: soc.id, nombre: 'Galicia', tipo: 'banco', cuentaContableId: cc('1.1.01.11') },
+        { sociedadId: soc.id, nombre: 'Caja', tipo: 'caja', cuentaContableId: cc('1.1.01.01') },
+      ]).onConflictDoNothing();
+    }
+
     if (!adminEmail) return {};
     const email = adminEmail.trim().toLowerCase();
     const [existe] = await db.select().from(e.usuarios).where(eq(e.usuarios.email, email));

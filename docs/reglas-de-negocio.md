@@ -10,6 +10,7 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | La app arranca a usarse el 01/01/2027 | Pedido inicial | 2026-12-09 |
 | Un usuario por persona, 2FA obligatorio | Pedido inicial | 2026-12-09 |
 | Tipo de cambio: serie histórica, se puede actualizar y ver su evolución | Pedido inicial | 2026-12-09 |
+| Los clientes del exterior (Paraguay, Ecuador, Uruguay) los factura otra sociedad del grupo desde afuera; Pizquiz nunca emitió factura E | Juan Ignacio | 2026-12-10 |
 | Sueldos visibles solo con el permiso `rrhh:ver_sueldos` | Pedido inicial | 2026-12-09 |
 
 ## Tomadas por defecto (a confirmar)
@@ -49,6 +50,15 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Las líneas de un asiento no se modifican ni se borran: se anula con un contraasiento con fecha de hoy | trigger `asientos_lineas_inmutables` |
 | Con la contabilidad cerrada hasta una fecha no se registran asientos, facturas ni cobros anteriores | `cierres_contables` |
 
+## Caja, bancos y EERR de gestión (tomadas por defecto, a confirmar)
+
+| Regla | Dónde |
+| --- | --- |
+| El EERR de gestión sale de los movimientos de bancos y cajas clasificados por rubro (criterio de caja, igual que la hoja Resultado del Excel) | `eerrDeGestion` |
+| Los rubros de "Pagos" y "Transferencias" no suman al resultado | `rubros_gestion.excluir_del_resultado` |
+| En dólares se convierte cada mes al BNA vendedor promedio del mes (DOF en México) | `CajaService.tcPromedioMensual` |
+| Un extracto importado se clasifica solo cuando la confianza es de 90 % o más (reglas o al menos 3 movimientos iguales ya clasificados igual) | `sugerirRubro`, `CONFIANZA_AUTOMATICA` |
+
 ## Costo hora teórico (pendiente: pregunta 11)
 
 Implementado en `packages/dominio/src/costo-hora.ts`, con todos los parámetros configurables:
@@ -68,4 +78,4 @@ Ver el documento de propuesta. Las que bloquean módulos:
 3. Tipo de cambio oficial de gestión.
 4. Ingreso con Microsoft.
 6. **Estudio contable**: validar el plan de cuentas base y los asientos automáticos de la tabla de contabilidad; confirmar si las ND son siempre por diferencia de cambio.
-5. **Clientes de Paraguay, Ecuador y Uruguay** (Claro, Momentum, ReybanPac, SuMedico en el Gantt): ¿los factura Pizquiz desde Argentina (factura E de exportación) u otra sociedad? Hasta que se confirme, la importación del Gantt no los carga y lo avisa.
+5. **Sociedad del exterior**: nombre, país y moneda de la sociedad que factura a los clientes de Paraguay, Ecuador y Uruguay, para darla de alta. Mientras tanto la importación del Gantt no carga esas cuotas y lo avisa.
