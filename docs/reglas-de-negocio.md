@@ -87,6 +87,19 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Al importar el payroll se toma el "Sueldo Bruto Recibo" de cada hoja mensual (no las de VAC/SAC); si hay dos hojas del mismo mes, vale la última del archivo | `periodoDeHoja`, `ImportarPayroll` |
 | El historial de sueldos queda en la auditoría con sus importes: la auditoría solo la ve Administración | migración 0015 |
 
+## Comercial (tomadas por defecto, a confirmar)
+
+| Regla | Dónde |
+| --- | --- |
+| Probabilidad por etapa si no se carga una: prospecto 10 %, calificada 25 %, propuesta 50 %, negociación 75 %, ganada 100 %, perdida 0 % | `PROBABILIDAD_ETAPA` |
+| Margen bruto objetivo: servicios profesionales 55 % (editable en cada propuesta), suscripción 55 %, managed services 35 % (annuity del Costeo Preventa), producto 30 % | `MARGEN_POR_TIPO` |
+| Precio = costo ÷ (1 − margen); un precio unitario cargado a mano manda sobre el margen | `calcularLinea` |
+| Comisión de venta: 4 % de la contribución marginal (hoja PNL ARG); impuestos locales: % sobre ventas que se carga en el cotizador (0 por defecto) | `eerrDelDeal` |
+| Costo hora del perfil = (salario × (1 + cargas) + adicional) ÷ horas del mes, convertido a la moneda de la propuesta con su tipo de cambio | `costoHoraPerfil` |
+| Al aceptar una propuesta: monto mensual = (suscripción + managed) ÷ meses de la oportunidad (12 si no tiene); monto único = servicios profesionales + productos | `ComercialController.estado` |
+| Forecast: el monto mensual arranca en el inicio estimado, o el mes siguiente al cierre si no hay inicio; el monto único cae en el primer mes; las ganadas suman al 100 % | `forecastMensual` |
+| Al pasar a facturación, las cuotas llevan IVA 21 % y el monto único va en un servicio aparte con una sola cuota | `pasarAFacturacion` |
+
 ## Costo hora teórico (pendiente: pregunta 11)
 
 Implementado en `packages/dominio/src/costo-hora.ts`, con todos los parámetros configurables:

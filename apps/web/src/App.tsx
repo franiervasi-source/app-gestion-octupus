@@ -24,6 +24,11 @@ import { IvaCompras } from './paginas/compras/IvaCompras';
 import { Pagos } from './paginas/compras/Pagos';
 import { Proveedores } from './paginas/compras/Proveedores';
 import { RetencionesPracticadas } from './paginas/compras/RetencionesPracticadas';
+import { Comercial } from './paginas/comercial/Comercial';
+import { Cotizador } from './paginas/comercial/Cotizador';
+import { Forecast } from './paginas/comercial/Forecast';
+import { Matriz } from './paginas/comercial/Matriz';
+import { Pipeline } from './paginas/comercial/Pipeline';
 import { CargaHoras, ListaProyectos, MargenReal, Proyectos, TableroProyectos } from './paginas/proyectos/Proyectos';
 import { Configuracion } from './paginas/contabilidad/Configuracion';
 import { Contabilidad } from './paginas/contabilidad/Contabilidad';
@@ -77,6 +82,12 @@ export function App() {
           <Route index element={<Legajos />} />
           <Route path="licencias" element={<Licencias />} />
           <Route path="novedades" element={<Novedades />} />
+        </Route>
+        <Route path="comercial" element={<Comercial />}>
+          <Route index element={<Pipeline />} />
+          <Route path="forecast" element={<Forecast />} />
+          <Route path="cotizador" element={<Cotizador />} />
+          <Route path="matriz" element={<Matriz />} />
         </Route>
         <Route path="proyectos" element={<Proyectos />}>
           <Route index element={<TableroProyectos />} />
