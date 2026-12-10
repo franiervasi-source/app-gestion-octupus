@@ -740,3 +740,161 @@ export const cierresNovedades = pgTable(
   },
   (t) => [uniqueIndex('cierres_novedades_periodo').on(t.sociedadId, t.periodo)],
 );
+
+// ───────────────────────── Proyectos y horas ─────────────────────────
+
+/** Unidades de negocio: Automation, Data Analytics, Power Platforms... */
+export const unidadesNegocio = pgTable(
+  'unidades_negocio',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    nombre: text('nombre').notNull(),
+    sigla: text('sigla'), // AA, DA, PP
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('unidades_negocio_nombre').on(sql`lower(${t.nombre})`)],
+);
+
+export const proyectos = pgTable(
+  'proyectos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    codigo: text('codigo').notNull(), // "Claro - DA - SmartWifi"
+    tipo: text('tipo').notNull().default('cliente'), // cliente, id (investigación y desarrollo), estructura
+    clienteId: uuid('cliente_id').references(() => clientes.id),
+    /** Servicio de ventas que factura este proyecto (para el margen real). */
+    servicioId: uuid('servicio_id').references(() => servicios.id),
+    unidadNegocioId: uuid('unidad_negocio_id').references(() => unidadesNegocio.id),
+    detalle: text('detalle'),
+    pais: text('pais'),
+    modalidad: text('modalidad'), // Delivery continuo, Proyecto cerrado, Bolsa de horas
+    inicio: date('inicio'),
+    fin: date('fin'),
+    horasMensuales: numeric('horas_mensuales', { precision: 10, scale: 2 }),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('proyectos_codigo').on(t.sociedadId, sql`lower(${t.codigo})`)],
+);
+
+/** Horas contratadas de un proyecto en un mes (si varían respecto de las mensuales). */
+export const horasContratadas = pgTable(
+  'horas_contratadas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    proyectoId: uuid('proyecto_id').notNull().references(() => proyectos.id),
+    periodo: date('periodo').notNull(),
+    horas: numeric('horas', { precision: 10, scale: 2 }).notNull(),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('horas_contratadas_periodo').on(t.proyectoId, t.periodo)],
+);
+
+/** Capacidad planificada de cada persona por mes, unidad de negocio y tipo de trabajo. */
+export const capacidad = pgTable(
+  'capacidad',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    empleadoId: uuid('empleado_id').notNull().references(() => empleados.id),
+    periodo: date('periodo').notNull(),
+    unidadNegocioId: uuid('unidad_negocio_id').references(() => unidadesNegocio.id),
+    tipo: text('tipo').notNull().default('cliente'),
+    horas: numeric('horas', { precision: 10, scale: 2 }).notNull(),
+    ...trazabilidad,
+  },
+  (t) => [index('capacidad_periodo').on(t.periodo)],
+);
+
+/** Horas entregadas (imputadas) por persona, proyecto y mes. */
+export const horasImputadas = pgTable(
+  'horas_imputadas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    empleadoId: uuid('empleado_id').notNull().references(() => empleados.id),
+    proyectoId: uuid('proyecto_id').notNull().references(() => proyectos.id),
+    periodo: date('periodo').notNull(),
+    horas: numeric('horas', { precision: 10, scale: 2 }).notNull(),
+    nota: text('nota'),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('horas_imputadas_unica').on(t.empleadoId, t.proyectoId, t.periodo), index('horas_imputadas_periodo').on(t.periodo)],
+);
+
+// ───────────────────────── Comercial ─────────────────────────
+
+/** Matriz salarial para cotizar: costo hora por perfil (hoja HH Eng). */
+export const perfilesCosto = pgTable(
+  'perfiles_costo',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    nombre: text('nombre').notNull(), // Consultor Senior, PMO, Devops Jr...
+    salario: numeric('salario', { precision: 18, scale: 2 }).notNull(), // salario ajustado mensual (moneda local)
+    porcentajeCostoCompania: numeric('porcentaje_costo_compania', { precision: 7, scale: 4 }).notNull().default('0.5'),
+    adicionalRRHH: numeric('adicional_rrhh', { precision: 18, scale: 2 }).notNull().default('0'),
+    horasMes: numeric('horas_mes', { precision: 10, scale: 2 }).notNull().default('151.8'),
+    moneda: varchar('moneda', { length: 3 }).notNull().default('ARS').references(() => monedas.codigo),
+    vigenteDesde: date('vigente_desde').notNull(),
+    activo: boolean('activo').notNull().default(true),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('perfiles_costo_vigencia').on(sql`lower(${t.nombre})`, t.vigenteDesde)],
+);
+
+export const oportunidades = pgTable(
+  'oportunidades',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    clienteId: uuid('cliente_id').references(() => clientes.id),
+    prospecto: text('prospecto'), // si todavía no es cliente
+    nombre: text('nombre').notNull(),
+    unidadNegocioId: uuid('unidad_negocio_id').references(() => unidadesNegocio.id),
+    etapa: text('etapa').notNull().default('prospecto'), // prospecto, calificada, propuesta, negociacion, ganada, perdida
+    probabilidad: numeric('probabilidad', { precision: 5, scale: 4 }),
+    moneda: varchar('moneda', { length: 3 }).notNull().default('USD').references(() => monedas.codigo),
+    montoMensual: numeric('monto_mensual', { precision: 18, scale: 2 }),
+    meses: integer('meses'),
+    montoUnico: numeric('monto_unico', { precision: 18, scale: 2 }),
+    fechaCierre: date('fecha_cierre'),
+    inicioEstimado: date('inicio_estimado'),
+    responsableId: uuid('responsable_id').references(() => usuarios.id),
+    referenciaCrm: text('referencia_crm'),
+    motivoPerdida: text('motivo_perdida'),
+    notas: text('notas'),
+    ...trazabilidad,
+  },
+  (t) => [index('oportunidades_etapa').on(t.sociedadId, t.etapa)],
+);
+
+/** Propuesta (versión de cotización) de una oportunidad, con su EERR del deal. */
+export const propuestas = pgTable(
+  'propuestas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    oportunidadId: uuid('oportunidad_id').notNull().references(() => oportunidades.id),
+    version: integer('version').notNull(),
+    estado: text('estado').notNull().default('borrador'), // borrador, enviada, aceptada, rechazada
+    moneda: varchar('moneda', { length: 3 }).notNull().default('USD').references(() => monedas.codigo),
+    tipoCambio: numeric('tipo_cambio', { precision: 18, scale: 6 }).notNull().default('1'),
+    margenObjetivo: numeric('margen_objetivo', { precision: 5, scale: 4 }).notNull().default('0.55'),
+    notas: text('notas'),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('propuestas_version').on(t.oportunidadId, t.version)],
+);
+
+export const propuestasLineas = pgTable('propuestas_lineas', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  propuestaId: uuid('propuesta_id').notNull().references(() => propuestas.id),
+  orden: integer('orden').notNull(),
+  tipo: text('tipo').notNull().default('servicios'), // servicios, suscripcion, managed, producto
+  descripcion: text('descripcion').notNull(),
+  perfilId: uuid('perfil_id').references(() => perfilesCosto.id),
+  cantidad: numeric('cantidad', { precision: 10, scale: 2 }).notNull().default('1'),
+  horas: numeric('horas', { precision: 10, scale: 2 }),
+  costoUnitario: numeric('costo_unitario', { precision: 18, scale: 4 }), // en la moneda de la propuesta
+  precioUnitario: numeric('precio_unitario', { precision: 18, scale: 4 }),
+  ...trazabilidad,
+});

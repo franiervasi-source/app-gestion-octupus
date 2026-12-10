@@ -111,6 +111,16 @@ export async function sembrar(url: string, adminEmail?: string): Promise<{ clave
     await db.insert(e.regimenesGanancias).values(REGIMENES_RG830).onConflictDoNothing();
     await db.insert(e.escalasGanancias).values(ESCALAS_RG830.flatMap((x) => x.tramos.map((t) => ({ escala: x.escala, vigenteDesde: x.vigenteDesde, fuente: x.fuente, ...t })))).onConflictDoNothing();
 
+    // Unidades de negocio y matriz salarial para cotizar (hoja HH Eng del Excel de oportunidades)
+    await db.insert(e.unidadesNegocio).values([{ nombre: 'Automation', sigla: 'AA' }, { nombre: 'Data Analytics', sigla: 'DA' }, { nombre: 'Power Platforms', sigla: 'PP' }]).onConflictDoNothing();
+    await db.insert(e.perfilesCosto).values([
+      { nombre: 'Consultor Senior', salario: '7000000', adicionalRRHH: '100000', vigenteDesde: '2026-10-01' },
+      { nombre: 'Consultor Semi Senior / Technical Leader', salario: '6000000', adicionalRRHH: '100000', vigenteDesde: '2026-10-01' },
+      { nombre: 'PMO', salario: '4000000', adicionalRRHH: '100000', vigenteDesde: '2026-10-01' },
+      { nombre: 'Devops Sr', salario: '3800000', adicionalRRHH: '100000', vigenteDesde: '2026-10-01' },
+      { nombre: 'Devops Jr', salario: '3000000', adicionalRRHH: '100000', vigenteDesde: '2026-10-01' },
+    ]).onConflictDoNothing();
+
     if (!adminEmail) return {};
     const email = adminEmail.trim().toLowerCase();
     const [existe] = await db.select().from(e.usuarios).where(eq(e.usuarios.email, email));

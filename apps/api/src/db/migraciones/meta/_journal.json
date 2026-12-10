@@ -113,6 +113,20 @@
       "when": 1796910827158,
       "tag": "0015_rrhh_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796912489419,
+      "tag": "0016_proyectos_comercial",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796912490003,
+      "tag": "0017_proyectos_comercial_auditoria",
+      "breakpoints": true
     }
   ]
 }

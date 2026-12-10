@@ -8,3 +8,4 @@ export * from './tesoreria';
 export * from './rrhh';
 export * from './retenciones';
 export * from './proveedores';
+export * from './proyectos';
