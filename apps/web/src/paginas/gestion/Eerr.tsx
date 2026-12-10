@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Grafico } from '../../componentes/Grafico';
 import { Aviso, Boton, Campo, Encabezado, Selector } from '../../componentes/ui';
 import { api } from '../../lib/api';
@@ -10,6 +10,8 @@ import { useSesion } from '../../lib/sesion';
 
 export interface Eerr {
   anio: number;
+  fuente?: 'caja' | 'erp';
+  datosHasta?: string | null;
   moneda: string;
   tipoCambio: (number | null)[] | null;
   filas: { categoria: string; subcategoria: string | null; meses: number[]; total: number; excluida: boolean }[];
@@ -26,7 +28,10 @@ export function EerrGestion() {
   const [anio, setAnio] = useState(anioActual);
   const [moneda, setMoneda] = useState<'local' | 'USD'>(sociedad ? 'local' : 'USD');
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set(['Ingresos']));
-  const q = useQuery({ queryKey: ['gestion-eerr', sociedad?.id, anio, moneda], queryFn: () => api<Eerr>(`/gestion/eerr?anio=${anio}&moneda=${moneda}`) });
+  const [params, setParams] = useSearchParams();
+  const fuente: 'caja' | 'erp' = params.get('fuente') === 'erp' ? 'erp' : 'caja';
+  const elegirFuente = (f: 'caja' | 'erp') => { const p = new URLSearchParams(params); if (f === 'erp') p.set('fuente', 'erp'); else p.delete('fuente'); setParams(p, { replace: true }); };
+  const q = useQuery({ queryKey: ['gestion-eerr', sociedad?.id, anio, moneda, fuente], queryFn: () => api<Eerr>(`/gestion/eerr?anio=${anio}&moneda=${moneda}&fuente=${fuente}`) });
   const e = q.data;
   const ultimoMes = useMemo(() => (e ? Math.max(...e.filas.flatMap((f) => f.meses.map((v, i) => (v ? i : -1)))) : 11), [e]);
   const cols = MESES.slice(0, Math.max(ultimoMes + 1, 1));
@@ -42,7 +47,7 @@ export function EerrGestion() {
   );
   const alternar = (c: string) => { const s = new Set(abiertas); if (s.has(c)) s.delete(c); else s.add(c); setAbiertas(s); };
   const exportar = () =>
-    e && descargarCsv(`eerr-gestion-${sociedad?.codigo ?? 'consolidado'}-${anio}-${e.moneda}.csv`, [
+    e && descargarCsv(`eerr-${fuente === 'erp' ? 'contable' : 'gestion'}-${sociedad?.codigo ?? 'consolidado'}-${anio}-${e.moneda}.csv`, [
       ['Categoría', 'Subcategoría', ...cols, 'Total'],
       ...e.filas.map((f) => [f.categoria, f.subcategoria ?? `Total ${f.categoria}`, ...f.meses.slice(0, cols.length).map((v) => csvNumero(v)), csvNumero(f.total)]),
       ['Resultado', '', ...e.resultado.meses.slice(0, cols.length).map((v) => csvNumero(v)), csvNumero(e.resultado.total)],
@@ -52,22 +57,27 @@ export function EerrGestion() {
   return (
     <>
       <Encabezado
-        titulo="EERR de gestión"
-        descripcion={`Ingresos y egresos por mes según los movimientos de bancos y cajas clasificados.${sociedad ? '' : ' Vista consolidada de todas las sociedades, en dólares.'}`}
+        titulo={fuente === 'erp' ? 'EERR contable' : 'EERR de gestión'}
+        descripcion={`${fuente === 'erp' ? 'Ingresos y gastos devengados por mes, según el libro diario exportado del ERP (sin asientos de apertura ni cierre).' : 'Ingresos y egresos por mes según los movimientos de bancos y cajas clasificados.'}${sociedad ? '' : ' Vista consolidada de todas las sociedades, en dólares.'}`}
         acciones={<Boton variante="secundario" onClick={exportar} disabled={!e?.filas.length}>Descargar</Boton>}
       />
       <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="flex rounded border border-linea bg-white p-0.5 text-sm" role="group" aria-label="Fuente">
+          {([['caja', 'Bancos (cobrado y pagado)'], ['erp', 'Contabilidad del ERP (devengado)']] as const).map(([f, t]) => <button key={f} type="button" aria-pressed={fuente === f} onClick={() => elegirFuente(f)} className={`rounded px-3 py-1.5 ${fuente === f ? 'bg-tinta text-white' : 'text-texto-suave'}`}>{t}</button>)}
+        </div>
         <div className="w-28"><Campo etiqueta="Año"><Selector value={anio} onChange={(ev) => setAnio(Number(ev.target.value))}>{[anioActual + 1, anioActual, anioActual - 1, anioActual - 2].map((a) => <option key={a}>{a}</option>)}</Selector></Campo></div>
         {sociedad && (
           <div className="flex rounded border border-linea bg-white p-0.5 text-sm" role="group" aria-label="Moneda">
             {(['local', 'USD'] as const).map((m) => <button key={m} type="button" aria-pressed={moneda === m} onClick={() => setMoneda(m)} className={`rounded px-3 py-1.5 ${moneda === m ? 'bg-tinta text-white' : 'text-texto-suave'}`}>{m === 'local' ? sociedad.monedaFuncional : 'Dólares'}</button>)}
           </div>
         )}
-        {e?.moneda === 'USD' && e.tipoCambio && <p className="text-xs text-texto-suave">Convertido con el BNA vendedor promedio de cada mes.</p>}
+        {fuente === 'erp' && e?.datosHasta && <p className="text-xs text-texto-suave">Datos del ERP hasta el {e.datosHasta.split('-').reverse().join('/')}. <Link to="/contabilidad/erp" className="text-tinta underline">Subir más</Link></p>}
+        {e?.moneda === 'USD' && fuente === 'caja' && e.tipoCambio && <p className="text-xs text-texto-suave">Convertido con el BNA vendedor promedio de cada mes.</p>}
       </div>
-      {e && e.sinClasificar.total !== 0 && <div className="mb-4"><Aviso tipo="atencion">Hay movimientos sin rubro por {pre}{numero(e.sinClasificar.total, 0)} que no están en este EERR. <Link to="/caja" className="font-medium underline">Clasificarlos</Link></Aviso></div>}
+      {e && fuente === 'caja' && e.sinClasificar.total !== 0 && <div className="mb-4"><Aviso tipo="atencion">Hay movimientos sin rubro por {pre}{numero(e.sinClasificar.total, 0)} que no están en este EERR. <Link to="/caja" className="font-medium underline">Clasificarlos</Link></Aviso></div>}
+      {e && fuente === 'erp' && e.sinClasificar.total !== 0 && <div className="mb-4"><Aviso tipo="atencion">Hay cuentas de resultado marcadas para no ir al EERR por {pre}{numero(e.sinClasificar.total, 0)}. <Link to="/contabilidad/erp" className="font-medium underline">Revisar la agrupación</Link></Aviso></div>}
       {!e?.filas.length ? (
-        <div className="rounded border border-dashed border-linea px-6 py-10 text-center text-texto-suave">{q.isLoading ? 'Cargando…' : <>No hay movimientos clasificados en {anio}. <Link to="/caja" className="text-tinta underline">Importá los movimientos de los bancos</Link>.</>}</div>
+        <div className="rounded border border-dashed border-linea px-6 py-10 text-center text-texto-suave">{q.isLoading ? 'Cargando…' : fuente === 'erp' ? <>No hay datos del ERP en {anio}. <Link to="/contabilidad/erp" className="text-tinta underline">Subí el libro diario exportado de APPLYSYS</Link>.</> : <>No hay movimientos clasificados en {anio}. <Link to="/caja" className="text-tinta underline">Importá los movimientos de los bancos</Link>.</>}</div>
       ) : (
         <>
           <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">

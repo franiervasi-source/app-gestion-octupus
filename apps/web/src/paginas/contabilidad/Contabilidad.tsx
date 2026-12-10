@@ -8,6 +8,7 @@ const PESTANAS = [
   { a: '/contabilidad/sumas-y-saldos', t: 'Sumas y saldos' },
   { a: '/contabilidad/iva-ventas', t: 'IVA ventas' },
   { a: '/contabilidad/plan', t: 'Plan de cuentas' },
+  { a: '/contabilidad/erp', t: 'Datos del ERP' },
   { a: '/contabilidad/configuracion', t: 'Configuración y cierre' },
 ];
 

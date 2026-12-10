@@ -8,6 +8,8 @@
 set -euo pipefail
 EMAIL=juanignacio@octupus.com
 REPO=franiervasi-source/app-gestion-octupus
+# GitHub ahora identifica el repo también con sus números internos (dueño@id/repo@id)
+REPO_ID=franiervasi-source@367039081/app-gestion-octupus@1490130993
 TOPE=10
 CUENTA=$(aws sts get-caller-identity --query Account --output text)
 
@@ -16,7 +18,7 @@ aws iam create-open-id-connect-provider --url https://token.actions.githubuserco
 
 echo "== Rol de despliegue"
 cat > /tmp/confianza.json <<JSON
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"arn:aws:iam::$CUENTA:oidc-provider/token.actions.githubusercontent.com"},"Action":"sts:AssumeRoleWithWebIdentity","Condition":{"StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com"},"StringLike":{"token.actions.githubusercontent.com:sub":["repo:$REPO:ref:refs/heads/main","repo:$REPO:environment:produccion","repo:$REPO:environment:desarrollo"]}}}]}
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"arn:aws:iam::$CUENTA:oidc-provider/token.actions.githubusercontent.com"},"Action":"sts:AssumeRoleWithWebIdentity","Condition":{"StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com"},"StringLike":{"token.actions.githubusercontent.com:sub":["repo:$REPO:ref:refs/heads/main","repo:$REPO:environment:produccion","repo:$REPO:environment:desarrollo","repo:$REPO_ID:ref:refs/heads/main","repo:$REPO_ID:environment:produccion","repo:$REPO_ID:environment:desarrollo"]}}}]}
 JSON
 aws iam create-role --role-name octupus-github-despliegue --assume-role-policy-document file:///tmp/confianza.json --max-session-duration 3600 >/dev/null 2>&1 || aws iam update-assume-role-policy --role-name octupus-github-despliegue --policy-document file:///tmp/confianza.json
 aws iam attach-role-policy --role-name octupus-github-despliegue --policy-arn arn:aws:iam::aws:policy/AdministratorAccess

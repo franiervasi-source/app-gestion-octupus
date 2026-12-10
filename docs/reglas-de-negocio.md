@@ -120,3 +120,9 @@ Ver el documento de propuesta. Las que bloquean módulos:
 4. Ingreso con Microsoft.
 6. **Estudio contable**: validar el plan de cuentas base y los asientos automáticos de la tabla de contabilidad; confirmar si las ND son siempre por diferencia de cambio.
 5. **Sociedad del exterior**: nombre, país y moneda de la sociedad que factura a los clientes de Paraguay, Ecuador y Uruguay, para darla de alta. Mientras tanto la importación del Gantt no carga esas cuotas y lo avisa.
+
+## Datos del ERP y EERR contable (tomadas por defecto, a confirmar)
+- El EERR contable se arma con el libro diario exportado de APPLYSYS: haber − debe de las cuentas 4xxx (ingresos), 5xxx (gastos) y 6xxx (RECPAM), por fecha del asiento.
+- **Pregunta 7:** se excluyen los asientos con concepto "Asiento de Apertura", "Cierre" o "Refundición". El diario 2026 trae en la apertura del 01/01 **208 líneas de cuentas de resultado** (411 Ventas por $ 976.764.461, 421 Diferencia de cambio por $ 37.927.652, entre otras). Si en realidad son resultados de 2026 cargados en la apertura (por ejemplo, el saldo de una migración a APPLYSYS a mitad de año), hay que incluirlos. Con la exclusión, el resultado enero–10/12 es $ -168.223.176.
+- Agrupación sugerida (editable por cuenta): 411 Ingresos; 42x, 522 (salvo directores), 6xx Resultados financieros; 511–513 y honorarios de directores RRHH; 514 y certificaciones contables Honorarios; 515 Viáticos; publicidad, marketing, comercial y exposiciones Comercial y marketing; seguros Seguros; resto de 516–518 Oficinas (IIBB a Impuestos); 523x Sistemas y tecnología (5230 Fletes a Otros egresos); 524 Impuestos (Ganancias aparte); 525 Bancos; 526 Amortizaciones.
+- Cada importación reemplaza el rango de fechas del archivo (no se suman importaciones superpuestas).

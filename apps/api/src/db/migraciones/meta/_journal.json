@@ -127,6 +127,20 @@
       "when": 1796912490003,
       "tag": "0017_proyectos_comercial_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796924597103,
+      "tag": "0018_contabilidad_erp",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796924597740,
+      "tag": "0019_contabilidad_erp_auditoria",
+      "breakpoints": true
     }
   ]
 }

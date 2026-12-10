@@ -898,3 +898,86 @@ export const propuestasLineas = pgTable('propuestas_lineas', {
   precioUnitario: numeric('precio_unitario', { precision: 18, scale: 4 }),
   ...trazabilidad,
 });
+
+// ───────────────────────── Contabilidad del ERP (APPLYSYS) ─────────────────────────
+
+/** Plan de cuentas del ERP y cómo se agrupa cada cuenta en el estado de resultados. */
+export const erpCuentas = pgTable(
+  'erp_cuentas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    codigo: text('codigo').notNull(),
+    descripcion: text('descripcion').notNull(),
+    tipo: text('tipo').notNull(), // activo, pasivo, patrimonio, ingreso, egreso
+    categoria: text('categoria'),
+    subcategoria: text('subcategoria'),
+    orden: integer('orden').notNull().default(100),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('erp_cuentas_codigo').on(t.sociedadId, t.codigo)],
+);
+
+/** Líneas del libro diario exportado del ERP. Cada importación reemplaza el rango de fechas del archivo. */
+export const erpLineas = pgTable(
+  'erp_lineas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    fecha: date('fecha').notNull(),
+    asiento: integer('asiento').notNull(),
+    cuentaCodigo: text('cuenta_codigo').notNull(),
+    debe: numeric('debe', { precision: 18, scale: 2 }).notNull().default('0'),
+    haber: numeric('haber', { precision: 18, scale: 2 }).notNull().default('0'),
+    tipo: text('tipo'),
+    concepto: text('concepto'),
+    comprobante: text('comprobante'),
+    numero: text('numero'),
+    departamento: text('departamento'),
+    razonSocial: text('razon_social'),
+    importacionId: uuid('importacion_id').notNull(),
+    creadoEl: timestamp('creado_el', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('erp_lineas_fecha').on(t.sociedadId, t.fecha), index('erp_lineas_cuenta').on(t.sociedadId, t.cuentaCodigo)],
+);
+
+/** Libros IVA Ventas y Compras exportados del ERP. */
+export const erpIva = pgTable(
+  'erp_iva',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    libro: text('libro').notNull(), // ventas, compras
+    fecha: date('fecha').notNull(),
+    comprobante: text('comprobante'),
+    letra: text('letra'),
+    numero: text('numero'),
+    razonSocial: text('razon_social'),
+    condicionIva: text('condicion_iva'),
+    cuit: text('cuit'),
+    gravado: numeric('gravado', { precision: 18, scale: 2 }).notNull().default('0'),
+    noGravado: numeric('no_gravado', { precision: 18, scale: 2 }).notNull().default('0'),
+    iva: numeric('iva', { precision: 18, scale: 2 }).notNull().default('0'),
+    retIva: numeric('ret_iva', { precision: 18, scale: 2 }).notNull().default('0'),
+    percIva: numeric('perc_iva', { precision: 18, scale: 2 }).notNull().default('0'),
+    otros: numeric('otros', { precision: 18, scale: 2 }).notNull().default('0'),
+    total: numeric('total', { precision: 18, scale: 2 }).notNull().default('0'),
+    importacionId: uuid('importacion_id').notNull(),
+    creadoEl: timestamp('creado_el', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('erp_iva_fecha').on(t.sociedadId, t.libro, t.fecha)],
+);
+
+/** Registro de cada archivo importado del ERP (quién, cuándo, qué rango). */
+export const erpImportaciones = pgTable('erp_importaciones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+  tipo: text('tipo').notNull(), // diario, iva_ventas, iva_compras
+  archivo: text('archivo'),
+  desde: date('desde').notNull(),
+  hasta: date('hasta').notNull(),
+  filas: integer('filas').notNull(),
+  totalDebe: numeric('total_debe', { precision: 18, scale: 2 }),
+  totalHaber: numeric('total_haber', { precision: 18, scale: 2 }),
+  ...trazabilidad,
+});

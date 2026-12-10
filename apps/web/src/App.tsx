@@ -32,6 +32,7 @@ import { Pipeline } from './paginas/comercial/Pipeline';
 import { CargaHoras, ListaProyectos, MargenReal, Proyectos, TableroProyectos } from './paginas/proyectos/Proyectos';
 import { Configuracion } from './paginas/contabilidad/Configuracion';
 import { Contabilidad } from './paginas/contabilidad/Contabilidad';
+import { DatosErp } from './paginas/contabilidad/DatosErp';
 import { IvaVentas } from './paginas/contabilidad/IvaVentas';
 import { LibroDiario } from './paginas/contabilidad/LibroDiario';
 import { Mayor } from './paginas/contabilidad/Mayor';
@@ -110,6 +111,7 @@ export function App() {
           <Route path="sumas-y-saldos" element={<SumasYSaldos />} />
           <Route path="iva-ventas" element={<IvaVentas />} />
           <Route path="plan" element={<PlanDeCuentas />} />
+          <Route path="erp" element={<DatosErp />} />
           <Route path="configuracion" element={<Configuracion />} />
         </Route>
         <Route path="ventas" element={<Ventas />}>
