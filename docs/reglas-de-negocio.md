@@ -65,7 +65,9 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | --- | --- |
 | Factura recibida: Gasto (neto + no gravado) + IVA crédito + percepciones de IVA e IIBB (D) a Proveedores (H) | `asientoDeFacturaCompra` |
 | Pago: Proveedores (D) a Banco (lo transferido) + Retenciones a depositar SICORE (las practicadas) | `asientoDePago` |
-| Las retenciones que practicamos se cargan a mano en cada pago (la app no calcula todavía la escala de Ganancias) | `Pagos.tsx` |
+| Retención de Ganancias automática según RG 830 (Anexo VIII): pagos del mes al mismo proveedor y régimen acumulados, base sin IVA, menos mínimo no sujeto (no aplica a no inscriptos), alícuota o escala, menos lo retenido en el mes; no se retiene si es menor a la retención mínima ($240) | `calcularRetencionGanancias` |
+| Las tablas de la RG 830 se guardan con vigencia; solo se usan las verificadas contra el anexo oficial. Alquileres (código 31) queda sin usar hasta verificarlo | `modulos/compras/rg830.ts` |
+| El concepto de cada proveedor sale de APPLYSYS (existentes) o del padrón de ARCA (nuevos, cuando esté el certificado) | Juan Ignacio, 10/12 |
 
 ## Cheques y fondos (tomadas por defecto, a confirmar)
 

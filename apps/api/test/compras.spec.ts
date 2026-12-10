@@ -67,3 +67,51 @@ describe('compras y pagos', () => {
     expect((await S(a.get('/api/compras/facturas'))).body[0].estado).not.toBe('saldada');
   });
 });
+
+describe('retención de Ganancias automática (RG 830)', () => {
+  let prov: string;
+  const facturar = async (numero: string, neto: number) => (await S(a.post('/api/compras/facturas', { proveedorId: prov, tipo: 'FC', letra: 'A', numero, fecha: hoy, neto, iva: neto * 0.21 }))).body;
+  it('sin concepto cargado avisa que falta', async () => {
+    prov = (await S(a.post('/api/compras/proveedores', { nombre: 'Consultora X', sujetoRetencion: true }))).body.id;
+    const f = await facturar('0001-00000001', 100000);
+    const r = await S(a.post('/api/compras/pagos/calcular-retencion', { proveedorId: prov, fecha: hoy, aplicaciones: [{ facturaCompraId: f.id, importe: 121000 }] }));
+    expect(r.body).toMatchObject({ aplica: false });
+    expect(r.body.motivo).toContain('concepto');
+  });
+  it('servicios: base sin IVA, acumula en el mes y guarda el cálculo en el pago', async () => {
+    await a.patch(`/api/compras/proveedores/${prov}`, { regimenGanancias: 94 });
+    const f = await facturar('0001-00000002', 1000000);
+    const r = await S(a.post('/api/compras/pagos/calcular-retencion', { proveedorId: prov, fecha: hoy, aplicaciones: [{ facturaCompraId: f.id, importe: 1210000 }] }));
+    expect(r.body).toMatchObject({ aplica: true, base: '1000000.00', minimoNoSujeto: '67170.00', retencion: '18656.60' });
+    const pg = await S(a.post('/api/compras/pagos', { proveedorId: prov, fecha: hoy, pagado: 1210000 - 18656.6, retGanancias: 18656.6, aplicaciones: [{ facturaCompraId: f.id, importe: 1210000 }] }));
+    expect(pg.status).toBe(201);
+    expect(pg.body).toMatchObject({ regimenGanancias: 94, baseGanancias: '1000000.00' });
+    const f2 = await facturar('0001-00000003', 500000);
+    const r2 = await S(a.post('/api/compras/pagos/calcular-retencion', { proveedorId: prov, fecha: hoy, aplicaciones: [{ facturaCompraId: f2.id, importe: 605000 }] }));
+    expect(r2.body).toMatchObject({ pagosAnteriores: 1, acumulado: '1500000.00', retencion: '10000.00' });
+  });
+  it('con certificado de exclusión vigente no retiene', async () => {
+    await a.patch(`/api/compras/proveedores/${prov}`, { exclusionGananciasHasta: '2099-12-31' });
+    const f = await facturar('0001-00000004', 500000);
+    const r = await S(a.post('/api/compras/pagos/calcular-retencion', { proveedorId: prov, fecha: hoy, aplicaciones: [{ facturaCompraId: f.id, importe: 605000 }] }));
+    expect(r.body.retencion).toBe('0.00');
+  });
+});
+
+describe('pasaje de proveedores desde APPLYSYS', () => {
+  it('crea, actualiza por CUIT, descarta lo que no es proveedor y devuelve qué revisar', async () => {
+    const filas = [
+      { ProveedorCodigo: 'PROV0001', ProveedorRazonSocial: 'By Hard', RazonSocial1: 'Chiogna, Horacio s.', Cuit: '20-04025674-2', IvaCondicion: 'IVA RESPONSABLE INSCRIPTO', Ganancias: 'Si', Liberacion: 100, GananciaRetencionConcepto: 'Servicios', CUentaContable: 'Proveedores ', CondicionPago: 'CONTADO' },
+      { ProveedorCodigo: 'PROV0200', ProveedorRazonSocial: 'METRO GAS S.A.', Cuit: '30-65786367-6', IvaCondicion: 'IVA RESPONSABLE INSCRIPTO', Ganancias: 'Si', Liberacion: 100, GananciaRetencionConcepto: 'Honorarios', CUentaContable: 'Proveedores ' },
+      { ProveedorCodigo: 'IMP0001', ProveedorRazonSocial: 'AFIP SALDO DDJJ IVA', CUentaContable: 'Iva Saldo DDJJ a Pagar' },
+    ];
+    const r = await S(a.post('/api/compras/proveedores/importar-applysys', { filas }));
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ nuevos: 2, actualizados: 0, descartados: 1 });
+    expect(r.body.revisar[0].motivos[0]).toContain('Honorarios');
+    const r2 = await S(a.post('/api/compras/proveedores/importar-applysys', { filas }));
+    expect(r2.body).toMatchObject({ nuevos: 0, actualizados: 2 });
+    const ps = (await S(a.get('/api/compras/proveedores'))).body as { nombre: string; regimenGanancias: number; notas: string }[];
+    expect(ps.find((p) => p.nombre === 'By Hard')).toMatchObject({ regimenGanancias: 94 });
+  });
+});

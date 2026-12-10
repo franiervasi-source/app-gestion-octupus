@@ -11,7 +11,7 @@ const PESTANAS = [
   { a: '/compras/proveedores', t: 'Proveedores' },
 ];
 
-export interface Proveedor { id: string; nombre: string; razonSocial: string | null; identificacionFiscal: string | null; condicionIva: string | null; cuentaGastoId: string | null; email: string | null; cbu: string | null; plazoPagoDias: number; sujetoRetencion: boolean; notas: string | null; activo: boolean }
+export interface Proveedor { id: string; nombre: string; razonSocial: string | null; identificacionFiscal: string | null; condicionIva: string | null; cuentaGastoId: string | null; email: string | null; cbu: string | null; plazoPagoDias: number; sujetoRetencion: boolean; regimenGanancias: number | null; inscriptoGanancias: boolean; exclusionGananciasHasta: string | null; notas: string | null; activo: boolean }
 
 export function Compras() {
   const { sociedad } = useSesion();
@@ -28,3 +28,5 @@ export function Compras() {
     </>
   );
 }
+
+export interface RegimenGanancias { id: string; codigo: number; concepto: string; alicuotaInscripto: string | null; escala: string | null; alicuotaNoInscripto: string; minimoNoSujeto: string; vigenteDesde: string; verificado: boolean }

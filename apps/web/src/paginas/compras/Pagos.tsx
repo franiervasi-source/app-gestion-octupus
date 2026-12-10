@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
 import { api } from '../../lib/api';
 import type { CuentaTesoreria } from '../../lib/caja';
@@ -65,6 +65,18 @@ function FormPago({ alListo }: { alListo: () => void }) {
   const cancela = n(d.pagado) + n(d.retGanancias) + n(d.retIva) + n(d.retIibb) + n(d.retSuss);
   const abiertas = (cc.data?.facturasAbiertas ?? []).filter((f) => Number(f.saldo) > 0);
   const elegidas = Object.values(aplic).reduce((a, v) => a + n(v), 0);
+  const aplicaciones = Object.entries(aplic).filter(([, v]) => n(v) > 0).map(([facturaCompraId, v]) => ({ facturaCompraId, importe: n(v) }));
+  // La retención de Ganancias se calcula sola con la RG 830 vigente y lo pagado en el mes
+  const calculo = useQuery({
+    queryKey: ['compras-retencion', d.proveedorId, d.fecha, JSON.stringify(aplicaciones)],
+    enabled: !!d.proveedorId && aplicaciones.length > 0,
+    queryFn: () => api<{ aplica: boolean; motivo: string; retencion?: string; base?: string; acumulado?: string; minimoNoSujeto?: string; regimen?: { codigo: number; concepto: string }; pagosAnteriores?: number }>('/compras/pagos/calcular-retencion', { cuerpo: { proveedorId: d.proveedorId, fecha: d.fecha, aplicaciones } }),
+  });
+  useEffect(() => {
+    if (!calculo.data) return;
+    const ret = calculo.data.aplica ? Number(calculo.data.retencion) : 0;
+    setD((v) => ({ ...v, retGanancias: ret ? String(ret) : '', pagado: String(Math.round((elegidas - ret - n(v.retIva) - n(v.retIibb) - n(v.retSuss)) * 100) / 100) }));
+  }, [calculo.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
     mutationFn: () => api('/compras/pagos', { cuerpo: { ...d, cuentaTesoreriaId: d.cuentaTesoreriaId || null, pagado: n(d.pagado), retGanancias: n(d.retGanancias), retIva: n(d.retIva), retIibb: n(d.retIibb), retSuss: n(d.retSuss), aplicaciones: Object.entries(aplic).filter(([, v]) => n(v) > 0).map(([facturaCompraId, v]) => ({ facturaCompraId, importe: n(v) })) } }),
     onSuccess: alListo,
@@ -86,6 +98,13 @@ function FormPago({ alListo }: { alListo: () => void }) {
         <Campo etiqueta="IIBB"><Entrada inputMode="decimal" {...set('retIibb')} /></Campo>
         <Campo etiqueta="SUSS"><Entrada inputMode="decimal" {...set('retSuss')} /></Campo>
       </fieldset>
+      {calculo.data && (
+        <p className="rounded bg-superficie px-3 py-2 text-xs text-texto-suave">
+          {calculo.data.aplica ? (
+            <>Ganancias, régimen {calculo.data.regimen!.codigo} ({calculo.data.regimen!.concepto}): base sin IVA {numero(calculo.data.base!)}; acumulado del mes {numero(calculo.data.acumulado!)}{calculo.data.pagosAnteriores ? ` (${calculo.data.pagosAnteriores} pagos anteriores)` : ''}; mínimo no sujeto {numero(calculo.data.minimoNoSujeto!)}. {calculo.data.motivo}. <b className="text-texto">Retención: $ {numero(calculo.data.retencion!)}</b></>
+          ) : calculo.data.motivo}
+        </p>
+      )}
       {d.proveedorId && (
         <section>
           <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-medium">Facturas que cancela</h3>{abiertas.length > 0 && <button type="button" className="text-sm text-tinta hover:underline" onClick={() => setAplic(Object.fromEntries(abiertas.map((f) => [f.id, f.saldo])))}>Elegir todas</button>}</div>
