@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { mapearProveedorApplysys, unificarPorCuit } from '@octupus/dominio';
 import Decimal from 'decimal.js';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -109,6 +110,40 @@ export class ComprasController {
     await this.cuentaGastoValida(p.sociedadId, b.cuentaGastoId);
     const [r] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(proveedores).set({ ...b, ...(b.email !== undefined ? { email: b.email || null } : {}) }).where(eq(proveedores.id, id)).returning());
     return r;
+  }
+
+  /**
+   * Pasa los proveedores del export "Proveedores. Cartera" de APPLYSYS: crea los que faltan y completa
+   * concepto RG 830, inscripción y condición de IVA de los que ya están (por CUIT o nombre).
+   * Devuelve los que conviene revisar.
+   */
+  @Post('proveedores/importar-applysys')
+  @RequierePermiso('compras:editar')
+  importarApplysys(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(z.object({ filas: z.array(z.record(z.unknown())).min(1).max(5000) }))) b: { filas: Record<string, unknown>[] }) {
+    const s = this.sociedad(u, soc, 'compras:editar');
+    const mapeados = unificarPorCuit(b.filas.map((f) => mapearProveedorApplysys(f as never)).filter((x): x is NonNullable<typeof x> => !!x));
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      const existentes = await tx.select().from(proveedores).where(eq(proveedores.sociedadId, s));
+      const res = { nuevos: 0, actualizados: 0, descartados: b.filas.length - mapeados.length, revisar: [] as { nombre: string; cuit: string | null; codigos: string; motivos: string[] }[] };
+      const usados = new Set(existentes.map((p) => p.nombre.toLowerCase()));
+      for (const m of mapeados) {
+        const ya = existentes.find((p) => (m.identificacionFiscal && p.identificacionFiscal === m.identificacionFiscal) || p.nombre.toLowerCase() === m.nombre.toLowerCase());
+        const notas = [`Código en APPLYSYS: ${m.codigoAnterior}`, ...m.revisar.map((r) => `A revisar: ${r}`)].join('\n');
+        const datos = { razonSocial: m.razonSocial, identificacionFiscal: m.identificacionFiscal, condicionIva: m.condicionIva, sujetoRetencion: m.sujetoRetencion, regimenGanancias: m.regimenGanancias, inscriptoGanancias: m.inscriptoGanancias, plazoPagoDias: m.plazoPagoDias, notas };
+        if (ya) {
+          await tx.update(proveedores).set(datos).where(eq(proveedores.id, ya.id));
+          res.actualizados++;
+        } else {
+          let nombre = m.nombre;
+          if (usados.has(nombre.toLowerCase())) nombre = `${nombre} (${m.codigoAnterior.split(',')[0]})`;
+          usados.add(nombre.toLowerCase());
+          await tx.insert(proveedores).values({ ...datos, sociedadId: s, nombre, email: m.email });
+          res.nuevos++;
+        }
+        if (m.revisar.length) res.revisar.push({ nombre: m.nombre, cuit: m.identificacionFiscal, codigos: m.codigoAnterior, motivos: m.revisar });
+      }
+      return res;
+    });
   }
 
   // ── Facturas recibidas ──

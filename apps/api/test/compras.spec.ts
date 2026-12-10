@@ -97,3 +97,21 @@ describe('retención de Ganancias automática (RG 830)', () => {
     expect(r.body.retencion).toBe('0.00');
   });
 });
+
+describe('pasaje de proveedores desde APPLYSYS', () => {
+  it('crea, actualiza por CUIT, descarta lo que no es proveedor y devuelve qué revisar', async () => {
+    const filas = [
+      { ProveedorCodigo: 'PROV0001', ProveedorRazonSocial: 'By Hard', RazonSocial1: 'Chiogna, Horacio s.', Cuit: '20-04025674-2', IvaCondicion: 'IVA RESPONSABLE INSCRIPTO', Ganancias: 'Si', Liberacion: 100, GananciaRetencionConcepto: 'Servicios', CUentaContable: 'Proveedores ', CondicionPago: 'CONTADO' },
+      { ProveedorCodigo: 'PROV0200', ProveedorRazonSocial: 'METRO GAS S.A.', Cuit: '30-65786367-6', IvaCondicion: 'IVA RESPONSABLE INSCRIPTO', Ganancias: 'Si', Liberacion: 100, GananciaRetencionConcepto: 'Honorarios', CUentaContable: 'Proveedores ' },
+      { ProveedorCodigo: 'IMP0001', ProveedorRazonSocial: 'AFIP SALDO DDJJ IVA', CUentaContable: 'Iva Saldo DDJJ a Pagar' },
+    ];
+    const r = await S(a.post('/api/compras/proveedores/importar-applysys', { filas }));
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ nuevos: 2, actualizados: 0, descartados: 1 });
+    expect(r.body.revisar[0].motivos[0]).toContain('Honorarios');
+    const r2 = await S(a.post('/api/compras/proveedores/importar-applysys', { filas }));
+    expect(r2.body).toMatchObject({ nuevos: 0, actualizados: 2 });
+    const ps = (await S(a.get('/api/compras/proveedores'))).body as { nombre: string; regimenGanancias: number; notas: string }[];
+    expect(ps.find((p) => p.nombre === 'By Hard')).toMatchObject({ regimenGanancias: 94 });
+  });
+});

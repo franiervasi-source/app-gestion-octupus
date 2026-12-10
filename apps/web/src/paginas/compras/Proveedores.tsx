@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
 import { api } from '../../lib/api';
+import { descargarCsv } from '../../lib/exportar';
 import { useSesion } from '../../lib/sesion';
 import type { Cuenta } from '../contabilidad/Contabilidad';
 import type { Proveedor, RegimenGanancias } from './Compras';
@@ -13,12 +14,13 @@ export function Proveedores() {
   const q = useQuery({ queryKey: ['compras-proveedores', sociedad?.id], queryFn: () => api<Proveedor[]>('/compras/proveedores') });
   const plan = useQuery({ queryKey: ['conta-cuentas', sociedad?.id], enabled: puede('contabilidad:ver'), queryFn: () => api<Cuenta[]>('/contabilidad/cuentas') });
   const [editar, setEditar] = useState<Proveedor | 'nuevo' | null>(null);
+  const [importar, setImportar] = useState(false);
   const [buscar, setBuscar] = useState('');
   const filas = (q.data ?? []).filter((p) => !buscar || `${p.nombre} ${p.razonSocial ?? ''} ${p.identificacionFiscal ?? ''}`.toLowerCase().includes(buscar.toLowerCase())).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const cuentaDe = new Map((plan.data ?? []).map((c) => [c.id, c]));
   return (
     <>
-      <Encabezado titulo="Proveedores" descripcion="Datos fiscales, plazo de pago y a qué cuenta de gasto van sus facturas." acciones={puede('compras:editar') && <Boton onClick={() => setEditar('nuevo')}>Nuevo proveedor</Boton>} />
+      <Encabezado titulo="Proveedores" descripcion="Datos fiscales, plazo de pago y a qué cuenta de gasto van sus facturas." acciones={puede('compras:editar') && <><Boton variante="secundario" onClick={() => setImportar(true)}>Importar desde APPLYSYS</Boton><Boton onClick={() => setEditar('nuevo')}>Nuevo proveedor</Boton></>} />
       <div className="mb-3 w-72"><Campo etiqueta="Buscar"><Entrada value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre o CUIT" /></Campo></div>
       <Tabla
         filas={filas}
@@ -33,6 +35,9 @@ export function Proveedores() {
           { titulo: '', celda: (p) => <span className="flex items-center gap-3">{p.sujetoRetencion && <Insignia>Retención Ganancias</Insignia>}{!p.activo && <Insignia>Inactivo</Insignia>}<Link onClick={(e) => e.stopPropagation()} to={`/compras/cuenta-corriente?proveedor=${p.id}`} className="text-tinta hover:underline">Cuenta corriente</Link></span> },
         ]}
       />
+      <Dialogo abierto={importar} titulo="Importar proveedores desde APPLYSYS" alCerrar={() => setImportar(false)} ancho="max-w-2xl">
+        <ImportarApplysys alListo={() => qc.invalidateQueries({ queryKey: ['compras-proveedores'] })} />
+      </Dialogo>
       <Dialogo abierto={!!editar} titulo={editar === 'nuevo' ? 'Nuevo proveedor' : editar ? editar.nombre : ''} alCerrar={() => setEditar(null)} ancho="max-w-2xl">
         {editar && <FormProveedor proveedor={editar === 'nuevo' ? null : editar} cuentas={(plan.data ?? []).filter((c) => c.imputable && c.activo && c.codigo.startsWith('5'))} alListo={() => { qc.invalidateQueries({ queryKey: ['compras-proveedores'] }); setEditar(null); }} />}
       </Dialogo>
@@ -73,5 +78,50 @@ function FormProveedor({ proveedor, cuentas, alListo }: { proveedor: Proveedor |
       {proveedor && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Proveedor activo</label>}
       <div className="flex justify-end"><Boton type="submit" ocupado={m.isPending}>{proveedor ? 'Guardar' : 'Crear proveedor'}</Boton></div>
     </form>
+  );
+}
+
+interface ResultadoImportacion { nuevos: number; actualizados: number; descartados: number; revisar: { nombre: string; cuit: string | null; codigos: string; motivos: string[] }[] }
+
+function ImportarApplysys({ alListo }: { alListo: () => void }) {
+  const [filas, setFilas] = useState<Record<string, unknown>[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const m = useMutation({ mutationFn: () => api<ResultadoImportacion>('/compras/proveedores/importar-applysys', { cuerpo: { filas } }), onSuccess: alListo });
+  const leer = async (f: File) => {
+    setError(null);
+    setFilas(null);
+    m.reset();
+    try {
+      const { default: leerExcel } = await import('read-excel-file');
+      const [enc, ...resto] = (await leerExcel(f)) as unknown[][];
+      if (!enc?.includes('ProveedorCodigo') || !enc.includes('GananciaRetencionConcepto')) return setError('No parece el export "Proveedores. Cartera" de APPLYSYS: faltan las columnas ProveedorCodigo y GananciaRetencionConcepto.');
+      setFilas(resto.map((r) => Object.fromEntries(enc.map((h, i) => [String(h), r[i] ?? null]))));
+    } catch {
+      setError('No se pudo leer el archivo. Tiene que ser un Excel (.xlsx).');
+    }
+  };
+  const exportar = (r: ResultadoImportacion) => descargarCsv('proveedores-a-revisar.csv', [['Proveedor', 'CUIT', 'Código APPLYSYS', 'Qué revisar'], ...r.revisar.map((x) => [x.nombre, x.cuit ?? '', x.codigos, x.motivos.join(' | ')])]);
+  return (
+    <div className="space-y-4 text-sm">
+      <p className="text-texto-suave">En APPLYSYS: Compras → Proveedor → Exportaciones de Proveedores → "Proveedores. Cartera" → Exportar. Se toma la condición de IVA, la inscripción en Ganancias y el concepto de retención (Servicios = 94, Bienes = 78, Honorarios = 119, Alquileres = 31). No se cargan los que no son proveedores (impuestos, sueldos, tesorería) y los repetidos por CUIT se unen. Se puede importar más de una vez: actualiza.</p>
+      <input type="file" accept=".xlsx" className="block w-full text-sm file:mr-3 file:rounded file:border-0 file:bg-tinta file:px-3 file:py-1.5 file:text-white" onChange={(e) => e.target.files?.[0] && leer(e.target.files[0])} />
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {m.isError && <Aviso tipo="error">{mensajeDeError(m.error)}</Aviso>}
+      {m.data ? (
+        <>
+          <Aviso tipo="ok">Listo: {m.data.nuevos} proveedores nuevos y {m.data.actualizados} actualizados ({m.data.descartados} filas no eran proveedores). {m.data.revisar.length} conviene revisarlos antes de pagarles.</Aviso>
+          {m.data.revisar.length > 0 && (
+            <>
+              <ul className="max-h-64 divide-y divide-linea overflow-y-auto rounded border border-linea">
+                {m.data.revisar.map((x) => <li key={x.codigos} className="px-3 py-1.5"><span className="font-medium">{x.nombre}</span> <span className="text-texto-suave">{x.cuit ?? ''}</span><ul className="list-disc pl-5 text-xs text-texto-suave">{x.motivos.map((t) => <li key={t}>{t}</li>)}</ul></li>)}
+              </ul>
+              <div className="flex justify-end"><Boton variante="secundario" onClick={() => exportar(m.data!)}>Descargar la lista para revisar</Boton></div>
+            </>
+          )}
+        </>
+      ) : (
+        filas && <div className="flex items-center justify-between"><p>El archivo tiene <b>{filas.length}</b> filas.</p><Boton onClick={() => m.mutate()} ocupado={m.isPending}>Importar</Boton></div>
+      )}
+    </div>
   );
 }
