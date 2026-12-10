@@ -472,6 +472,11 @@ export const proveedores = pgTable(
     plazoPagoDias: integer('plazo_pago_dias').notNull().default(30),
     /** Si se le practica retención de Ganancias al pagarle (régimen general). */
     sujetoRetencion: boolean('sujeto_retencion').notNull().default(false),
+    /** Código de régimen de la RG 830 por el que se le paga (94 servicios, 78 bienes, 119 profesionales...). */
+    regimenGanancias: integer('regimen_ganancias'),
+    inscriptoGanancias: boolean('inscripto_ganancias').notNull().default(true),
+    /** Certificado de exclusión de retenciones de Ganancias vigente hasta esta fecha. */
+    exclusionGananciasHasta: date('exclusion_ganancias_hasta'),
     notas: text('notas'),
     activo: boolean('activo').notNull().default(true),
     ...trazabilidad,
@@ -522,6 +527,10 @@ export const pagos = pgTable('pagos', {
   retIibb: numeric('ret_iibb', { precision: 18, scale: 2 }).notNull().default('0'),
   retSuss: numeric('ret_suss', { precision: 18, scale: 2 }).notNull().default('0'),
   observaciones: text('observaciones'),
+  /** Régimen y base con que se calculó la retención de Ganancias (para el certificado y SICORE). */
+  regimenGanancias: integer('regimen_ganancias'),
+  baseGanancias: numeric('base_ganancias', { precision: 18, scale: 2 }),
+  calculoGanancias: jsonb('calculo_ganancias'),
   anulado: boolean('anulado').notNull().default(false),
   ...trazabilidad,
 });
@@ -600,4 +609,45 @@ export const cheques = pgTable(
     ...trazabilidad,
   },
   (t) => [index('cheques_pago').on(t.sociedadId, t.fechaPago)],
+);
+
+// ───────────────────────── Retención de Ganancias (RG 830) ─────────────────────────
+
+/** Anexo VIII de la RG 830: alícuotas y montos no sujetos por código de régimen, con su vigencia. */
+export const regimenesGanancias = pgTable(
+  'regimenes_ganancias',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    codigo: integer('codigo').notNull(),
+    concepto: text('concepto').notNull(),
+    /** null = se aplica la escala indicada en "escala". */
+    alicuotaInscripto: numeric('alicuota_inscripto', { precision: 7, scale: 4 }),
+    escala: text('escala'), // general, profesionales
+    alicuotaNoInscripto: numeric('alicuota_no_inscripto', { precision: 7, scale: 4 }).notNull(),
+    minimoNoSujeto: numeric('minimo_no_sujeto', { precision: 18, scale: 2 }).notNull().default('0'),
+    retencionMinimaInscripto: numeric('retencion_minima_inscripto', { precision: 18, scale: 2 }).notNull().default('240'),
+    retencionMinimaNoInscripto: numeric('retencion_minima_no_inscripto', { precision: 18, scale: 2 }).notNull().default('240'),
+    vigenteDesde: date('vigente_desde').notNull(),
+    fuente: text('fuente').notNull(),
+    /** Solo los verificados contra el anexo oficial se usan para calcular. */
+    verificado: boolean('verificado').notNull().default(false),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('regimenes_ganancias_vigencia').on(t.codigo, t.concepto, t.vigenteDesde)],
+);
+
+export const escalasGanancias = pgTable(
+  'escalas_ganancias',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    escala: text('escala').notNull(),
+    vigenteDesde: date('vigente_desde').notNull(),
+    desde: numeric('desde', { precision: 18, scale: 2 }).notNull(),
+    hasta: numeric('hasta', { precision: 18, scale: 2 }),
+    fijo: numeric('fijo', { precision: 18, scale: 2 }).notNull(),
+    porcentaje: numeric('porcentaje', { precision: 7, scale: 4 }).notNull(),
+    fuente: text('fuente').notNull(),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('escalas_ganancias_tramo').on(t.escala, t.vigenteDesde, t.desde)],
 );
