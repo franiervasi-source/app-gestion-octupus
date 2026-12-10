@@ -25,4 +25,4 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://localhost:3000/api/salud').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 # Aplica migraciones pendientes y arranca
-CMD ["sh", "-c", "node api/dist/db/migrar.js && node api/dist/main.js"]
+CMD ["sh", "-c", "node api/dist/db/migrar.js && node api/dist/db/semilla.js && node api/dist/main.js"]

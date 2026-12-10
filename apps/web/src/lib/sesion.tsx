@@ -71,7 +71,8 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }, [yo.data, yo.error, navegar]);
 
   const sociedad = sociedades.data?.find((s) => s.id === sociedadId) ?? null;
-  useEffect(() => fijarSociedad(sociedad?.id ?? null), [sociedad]);
+  // Se fija en el render (no en un efecto) para que las consultas de las pantallas hijas ya salgan con la sociedad
+  fijarSociedad(sociedadId && (!sociedades.data || sociedad) ? sociedadId : null);
 
   const valor = useMemo<ValorSesion | null>(() => {
     if (!yo.data || !listo || !modulos.data || !sociedades.data) return null;
@@ -84,6 +85,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
       elegirSociedad: (id) => {
         setSociedadId(id);
         guardarLocal('sociedad', id);
+        fijarSociedad(id); // antes de volver a pedir los datos
         qc.invalidateQueries({ predicate: (q) => !['yo', 'navegacion', 'sociedades'].includes(String(q.queryKey[0])) });
       },
       puede: (p) => !!permisos['*']?.includes(p) || (sociedad ? !!permisos[sociedad.id]?.includes(p) : Object.values(permisos).some((ps) => ps.includes(p))),

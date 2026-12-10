@@ -11,6 +11,13 @@ import { CambiarClave } from './paginas/ingreso/CambiarClave';
 import { Ingresar } from './paginas/ingreso/Ingresar';
 import { SegundoFactor } from './paginas/ingreso/SegundoFactor';
 import { Modulo } from './paginas/Modulo';
+import { Configuracion } from './paginas/contabilidad/Configuracion';
+import { Contabilidad } from './paginas/contabilidad/Contabilidad';
+import { IvaVentas } from './paginas/contabilidad/IvaVentas';
+import { LibroDiario } from './paginas/contabilidad/LibroDiario';
+import { Mayor } from './paginas/contabilidad/Mayor';
+import { PlanDeCuentas } from './paginas/contabilidad/PlanDeCuentas';
+import { SumasYSaldos } from './paginas/contabilidad/SumasYSaldos';
 import { Clientes } from './paginas/ventas/Clientes';
 import { Cobros } from './paginas/ventas/Cobros';
 import { Comprobantes } from './paginas/ventas/Comprobantes';
@@ -38,6 +45,14 @@ export function App() {
       >
         <Route index element={<Inicio />} />
         <Route path="m/:codigo" element={<Modulo />} />
+        <Route path="contabilidad" element={<Contabilidad />}>
+          <Route index element={<LibroDiario />} />
+          <Route path="mayor" element={<Mayor />} />
+          <Route path="sumas-y-saldos" element={<SumasYSaldos />} />
+          <Route path="iva-ventas" element={<IvaVentas />} />
+          <Route path="plan" element={<PlanDeCuentas />} />
+          <Route path="configuracion" element={<Configuracion />} />
+        </Route>
         <Route path="ventas" element={<Ventas />}>
           <Route index element={<PlanFacturacion />} />
           <Route path="comprobantes" element={<Comprobantes />} />

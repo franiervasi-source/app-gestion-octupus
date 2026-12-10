@@ -9,12 +9,13 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { claveTemporal } from '../comun/cifrado';
 import { TODOS_LOS_PERMISOS } from '../comun/permisos';
+import { AUTOMATICAS_AR, esImputable, PLAN_BASE_AR, tipoDeCodigo } from '../modulos/contabilidad/plan-base';
 import { hashClave } from '../modulos/plataforma/auth/auth.service';
 import * as e from './esquema';
 
 const ver = (m: string) => `${m}:ver`;
 const todo = (m: string) => [`${m}:ver`, `${m}:editar`, `${m}:aprobar`, `${m}:exportar`];
-const negocio = ['gestion', 'ventas', 'contratos', 'caja', 'compras', 'comercial', 'proyectos', 'rrhh', 'maestros'];
+const negocio = ['gestion', 'ventas', 'contabilidad', 'contratos', 'caja', 'compras', 'comercial', 'proyectos', 'rrhh', 'maestros'];
 const plataformaVer = ['plataforma:usuarios_ver', 'plataforma:roles_ver', 'plataforma:sociedades_ver', 'plataforma:tipo_cambio_ver', 'plataforma:auditoria_ver'];
 
 export const ROLES_INICIALES: { nombre: string; descripcion: string; permisos: string[] }[] = [
@@ -28,11 +29,16 @@ export const ROLES_INICIALES: { nombre: string; descripcion: string; permisos: s
   {
     nombre: 'Finanzas',
     descripcion: 'Caja, bancos, compras, facturación y cobranzas',
-    permisos: [...todo('caja'), ...todo('compras'), ...todo('ventas'), ...todo('contratos'), ver('gestion'), 'gestion:exportar', ver('maestros'), 'maestros:editar', 'plataforma:tipo_cambio_ver', 'plataforma:tipo_cambio_editar', 'plataforma:sociedades_ver', 'asistente:ver'],
+    permisos: [...todo('caja'), ...todo('compras'), ...todo('ventas'), ver('contabilidad'), 'contabilidad:exportar', ...todo('contratos'), ver('gestion'), 'gestion:exportar', ver('maestros'), 'maestros:editar', 'plataforma:tipo_cambio_ver', 'plataforma:tipo_cambio_editar', 'plataforma:sociedades_ver', 'asistente:ver'],
   },
   { nombre: 'Comercial', descripcion: 'Oportunidades, cotizaciones y órdenes de compra', permisos: [...todo('comercial'), ...todo('contratos'), ver('ventas'), ver('proyectos'), ver('maestros'), 'asistente:ver'] },
   { nombre: 'Operaciones', descripcion: 'Proyectos, asignaciones e imputación de horas', permisos: [...todo('proyectos'), ver('contratos'), ver('comercial'), 'asistente:ver'] },
   { nombre: 'RRHH', descripcion: 'Legajos, licencias y liquidaciones, con sueldos', permisos: [...todo('rrhh'), 'rrhh:ver_sueldos', ver('proyectos'), 'asistente:ver'] },
+  {
+    nombre: 'Estudio contable',
+    descripcion: 'Contador externo: asientos, libros, IVA, retenciones y datos para liquidar sueldos',
+    permisos: [...todo('contabilidad'), ver('ventas'), 'ventas:exportar', ver('compras'), 'compras:exportar', ver('caja'), 'caja:exportar', ver('rrhh'), 'rrhh:exportar', 'rrhh:ver_sueldos', 'plataforma:tipo_cambio_ver', 'plataforma:sociedades_ver', 'asistente:ver'],
+  },
   { nombre: 'Solo lectura', descripcion: 'Ve todos los módulos de negocio, sin sueldos', permisos: [...negocio.map(ver), 'asistente:ver'] },
 ];
 
@@ -62,6 +68,14 @@ export async function sembrar(url: string, adminEmail?: string): Promise<{ clave
       let [rol] = await db.select().from(e.roles).where(eq(e.roles.nombre, r.nombre));
       if (!rol) [rol] = await db.insert(e.roles).values({ nombre: r.nombre, descripcion: r.descripcion, esSistema: true }).returning();
       await db.insert(e.rolesPermisos).values(r.permisos.map((p) => ({ rolId: rol.id, permiso: p }))).onConflictDoNothing();
+    }
+
+    // Plan de cuentas base y cuentas de los asientos automáticos de cada sociedad argentina (no pisa lo que ya exista)
+    for (const soc of await db.select().from(e.sociedades).where(eq(e.sociedades.pais, 'AR'))) {
+      await db.insert(e.cuentas).values(PLAN_BASE_AR.map((c) => ({ sociedadId: soc.id, codigo: c.codigo, nombre: c.nombre, tipo: tipoDeCodigo(c.codigo), imputable: esImputable(c.codigo, PLAN_BASE_AR), rubroGestion: c.rubro ?? null }))).onConflictDoNothing();
+      const plan = await db.select().from(e.cuentas).where(eq(e.cuentas.sociedadId, soc.id));
+      const filas = Object.entries(AUTOMATICAS_AR).map(([clave, codigo]) => ({ sociedadId: soc.id, clave, cuentaId: plan.find((c) => c.codigo === codigo)!.id }));
+      await db.insert(e.cuentasAutomaticas).values(filas).onConflictDoNothing();
     }
 
     if (!adminEmail) return {};

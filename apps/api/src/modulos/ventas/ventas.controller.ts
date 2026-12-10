@@ -8,6 +8,7 @@ import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, Usuario, type UsuarioSesion, tienePermiso } from '../../comun/decoradores';
 import { ValidarZod } from '../../comun/zod.pipe';
 import { clientes, cobros, cobrosAplicaciones, comprobantes, cuotas, cuotasComprobantes, servicios, sociedades } from '../../db/esquema';
+import { ContabilidadService } from '../contabilidad/contabilidad.service';
 import { VentasService } from './ventas.service';
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
@@ -76,6 +77,7 @@ export class VentasController {
   constructor(
     private readonly dbs: DbService,
     private readonly ventas: VentasService,
+    private readonly conta: ContabilidadService,
   ) {}
 
   /** La sociedad del cliente define en qué sociedad hace falta el permiso. */
@@ -228,6 +230,7 @@ export class VentasController {
         })
         .returning();
       for (const cuotaId of b.tipo === 'FC' ? ids : []) await tx.insert(cuotasComprobantes).values({ cuotaId, comprobanteId: c.id });
+      await this.conta.contabilizarComprobante(tx, c.id);
       return c;
     });
   }
@@ -238,8 +241,12 @@ export class VentasController {
     const [c] = await this.dbs.db.select().from(comprobantes).where(eq(comprobantes.id, id));
     if (!c) throw new NotFoundException('Comprobante inexistente');
     await this.exigirEnSociedadDelCliente(u, c.clienteId, 'ventas:aprobar');
-    const [r] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(comprobantes).set({ anulado: true }).where(eq(comprobantes.id, id)).returning());
-    return r;
+    if (c.anulado) throw new BadRequestException('El comprobante ya está anulado');
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      const [r] = await tx.update(comprobantes).set({ anulado: true }).where(eq(comprobantes.id, id)).returning();
+      await this.conta.anularPorOrigen(tx, 'comprobante', id);
+      return r;
+    });
   }
 
   // ── Cobros ──
@@ -264,6 +271,7 @@ export class VentasController {
       const { aplicaciones, ...d } = b;
       const [c] = await tx.insert(cobros).values({ ...d, sociedadId: cli.sociedadId, recibido: s(d.recibido), retIva: s(d.retIva), retGanancias: s(d.retGanancias), retSuss: s(d.retSuss), retIibb: s(d.retIibb) }).returning();
       for (const a of aplicaciones) await tx.insert(cobrosAplicaciones).values({ cobroId: c.id, comprobanteId: a.comprobanteId, importe: s(a.importe) });
+      await this.conta.contabilizarCobro(tx, c.id);
       return c;
     });
   }
@@ -274,8 +282,12 @@ export class VentasController {
     const [c] = await this.dbs.db.select().from(cobros).where(eq(cobros.id, id));
     if (!c) throw new NotFoundException('Cobro inexistente');
     await this.exigirEnSociedadDelCliente(u, c.clienteId, 'ventas:aprobar');
-    const [r] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(cobros).set({ anulado: true }).where(eq(cobros.id, id)).returning());
-    return r;
+    if (c.anulado) throw new BadRequestException('El cobro ya está anulado');
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      const [r] = await tx.update(cobros).set({ anulado: true }).where(eq(cobros.id, id)).returning();
+      await this.conta.anularPorOrigen(tx, 'cobro', id);
+      return r;
+    });
   }
 
   // ── Consultas ──

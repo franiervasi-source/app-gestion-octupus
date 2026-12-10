@@ -29,6 +29,20 @@
       "when": 1796907949029,
       "tag": "0003_ventas_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796908401731,
+      "tag": "0004_contabilidad",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796908402257,
+      "tag": "0005_contabilidad_auditoria",
+      "breakpoints": true
     }
   ]
 }
