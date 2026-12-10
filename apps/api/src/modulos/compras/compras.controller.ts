@@ -1,12 +1,13 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { mapearProveedorApplysys, unificarPorCuit } from '@octupus/dominio';
 import Decimal from 'decimal.js';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, tienePermiso, Usuario, type UsuarioSesion } from '../../comun/decoradores';
 import { ValidarZod } from '../../comun/zod.pipe';
-import { cuentas, cuentasTesoreria, facturasCompra, pagos, pagosAplicaciones, proveedores, sociedades } from '../../db/esquema';
+import { cuentas, cuentasTesoreria, facturasCompra, pagos, pagosAplicaciones, proveedores, regimenesGanancias, sociedades } from '../../db/esquema';
 import { ComprasService } from './compras.service';
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
@@ -23,6 +24,9 @@ const esquemaProveedor = z.object({
   cbu: texto,
   plazoPagoDias: z.coerce.number().int().min(0).max(365).default(30),
   sujetoRetencion: z.boolean().default(false),
+  regimenGanancias: z.coerce.number().int().optional().nullable(),
+  inscriptoGanancias: z.boolean().default(true),
+  exclusionGananciasHasta: fecha.optional().nullable(),
   notas: texto,
   activo: z.boolean().default(true),
 });
@@ -108,6 +112,40 @@ export class ComprasController {
     return r;
   }
 
+  /**
+   * Pasa los proveedores del export "Proveedores. Cartera" de APPLYSYS: crea los que faltan y completa
+   * concepto RG 830, inscripción y condición de IVA de los que ya están (por CUIT o nombre).
+   * Devuelve los que conviene revisar.
+   */
+  @Post('proveedores/importar-applysys')
+  @RequierePermiso('compras:editar')
+  importarApplysys(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(z.object({ filas: z.array(z.record(z.unknown())).min(1).max(5000) }))) b: { filas: Record<string, unknown>[] }) {
+    const s = this.sociedad(u, soc, 'compras:editar');
+    const mapeados = unificarPorCuit(b.filas.map((f) => mapearProveedorApplysys(f as never)).filter((x): x is NonNullable<typeof x> => !!x));
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      const existentes = await tx.select().from(proveedores).where(eq(proveedores.sociedadId, s));
+      const res = { nuevos: 0, actualizados: 0, descartados: b.filas.length - mapeados.length, revisar: [] as { nombre: string; cuit: string | null; codigos: string; motivos: string[] }[] };
+      const usados = new Set(existentes.map((p) => p.nombre.toLowerCase()));
+      for (const m of mapeados) {
+        const ya = existentes.find((p) => (m.identificacionFiscal && p.identificacionFiscal === m.identificacionFiscal) || p.nombre.toLowerCase() === m.nombre.toLowerCase());
+        const notas = [`Código en APPLYSYS: ${m.codigoAnterior}`, ...m.revisar.map((r) => `A revisar: ${r}`)].join('\n');
+        const datos = { razonSocial: m.razonSocial, identificacionFiscal: m.identificacionFiscal, condicionIva: m.condicionIva, sujetoRetencion: m.sujetoRetencion, regimenGanancias: m.regimenGanancias, inscriptoGanancias: m.inscriptoGanancias, plazoPagoDias: m.plazoPagoDias, notas };
+        if (ya) {
+          await tx.update(proveedores).set(datos).where(eq(proveedores.id, ya.id));
+          res.actualizados++;
+        } else {
+          let nombre = m.nombre;
+          if (usados.has(nombre.toLowerCase())) nombre = `${nombre} (${m.codigoAnterior.split(',')[0]})`;
+          usados.add(nombre.toLowerCase());
+          await tx.insert(proveedores).values({ ...datos, sociedadId: s, nombre, email: m.email });
+          res.nuevos++;
+        }
+        if (m.revisar.length) res.revisar.push({ nombre: m.nombre, cuit: m.identificacionFiscal, codigos: m.codigoAnterior, motivos: m.revisar });
+      }
+      return res;
+    });
+  }
+
   // ── Facturas recibidas ──
   @Get('facturas')
   @RequierePermiso('compras:ver')
@@ -169,6 +207,20 @@ export class ComprasController {
     });
   }
 
+  // ── Retención de Ganancias (RG 830) ──
+  @Get('regimenes-ganancias')
+  @RequierePermiso('compras:ver')
+  regimenes() {
+    return this.dbs.db.select().from(regimenesGanancias).orderBy(asc(regimenesGanancias.codigo), desc(regimenesGanancias.vigenteDesde));
+  }
+
+  @Post('pagos/calcular-retencion')
+  @RequierePermiso('compras:ver')
+  async calcular(@Usuario() u: UsuarioSesion, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(z.object({ proveedorId: z.string().uuid(), fecha, aplicaciones: esquemaPago.shape.aplicaciones }))) b: { proveedorId: string; fecha: string; aplicaciones: { facturaCompraId: string; importe: number }[] }) {
+    this.sociedad(u, soc, 'compras:ver');
+    return this.compras.calcularRetencion(this.dbs.db as never, b.proveedorId, b.fecha, b.aplicaciones);
+  }
+
   // ── Pagos ──
   @Get('pagos')
   @RequierePermiso('compras:ver')
@@ -198,7 +250,10 @@ export class ComprasController {
         if (aplicado.minus(total).gt(0.01)) throw new BadRequestException(`Se aplican ${aplicado.toFixed(2)} pero el pago cancela ${total.toFixed(2)} (pagado + retenciones)`);
       }
       const { aplicaciones, ...d } = b;
-      const [pg] = await tx.insert(pagos).values({ ...d, sociedadId: s, pagado: s2(d.pagado), retGanancias: s2(d.retGanancias), retIva: s2(d.retIva), retIibb: s2(d.retIibb), retSuss: s2(d.retSuss) }).returning();
+      // Se guarda con qué régimen y base se calculó Ganancias (para el certificado de retención y SICORE)
+      const calc = await this.compras.calcularRetencion(tx, b.proveedorId, b.fecha, aplicaciones);
+      const ganancias = calc.aplica ? { regimenGanancias: calc.regimen.codigo, baseGanancias: calc.base, calculoGanancias: calc } : {};
+      const [pg] = await tx.insert(pagos).values({ ...d, ...ganancias, sociedadId: s, pagado: s2(d.pagado), retGanancias: s2(d.retGanancias), retIva: s2(d.retIva), retIibb: s2(d.retIibb), retSuss: s2(d.retSuss) }).returning();
       for (const a of aplicaciones) await tx.insert(pagosAplicaciones).values({ pagoId: pg.id, facturaCompraId: a.facturaCompraId, importe: s2(a.importe) });
       await this.compras.contabilizarPago(tx, pg.id);
       return pg;

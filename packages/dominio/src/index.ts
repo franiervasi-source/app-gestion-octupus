@@ -6,3 +6,5 @@ export * from './contabilidad';
 export * from './gestion';
 export * from './tesoreria';
 export * from './rrhh';
+export * from './retenciones';
+export * from './proveedores';
