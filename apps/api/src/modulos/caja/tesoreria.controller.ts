@@ -14,7 +14,7 @@ const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
 const texto = z.string().trim().optional().nullable();
 const hoy = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const esquemaFondo = z.object({ nombre: z.string().trim().min(2), administradora: texto, moneda: z.string().length(3).default('ARS'), cuentaTesoreriaId: z.string().uuid().optional().nullable() });
-const esquemaOperacion = z.object({ tipo: z.enum(['suscripcion', 'rescate']), fecha, importe: z.coerce.number().positive(), cuotapartes: z.coerce.number().positive(), cuentaBancoId: z.string().uuid().optional().nullable(), nota: texto });
+const esquemaOperacion = z.object({ tipo: z.enum(['suscripcion', 'rescate', 'saldo_inicial']), fecha, importe: z.coerce.number().positive(), cuotapartes: z.coerce.number().positive(), cuentaBancoId: z.string().uuid().optional().nullable(), nota: texto });
 const esquemaValor = z.object({ fecha, valorCuotaparte: z.coerce.number().positive() });
 const esquemaCheque = z
   .object({
@@ -117,6 +117,16 @@ export class TesoreriaController {
     if (!f) throw new NotFoundException('Fondo inexistente');
     this.sociedad(u, f.sociedadId, 'caja:editar');
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      if (b.tipo === 'saldo_inicial') {
+        // Tenencia que ya existía cuando se empezó a llevar el fondo: no mueve ningún banco.
+        // La cuenta del fondo toma ese valor como saldo inicial a esa fecha.
+        const ya = await tx.select().from(fondosOperaciones).where(and(eq(fondosOperaciones.fondoId, id), eq(fondosOperaciones.anulado, false)));
+        if (ya.length) throw new BadRequestException('El saldo inicial va antes de cualquier operación: este fondo ya tiene operaciones cargadas');
+        const [op] = await tx.insert(fondosOperaciones).values({ ...b, cuentaBancoId: null, fondoId: id, importe: new Decimal(b.importe).toFixed(2), cuotapartes: new Decimal(b.cuotapartes).toFixed(6) }).returning();
+        if (f.cuentaTesoreriaId) await tx.update(cuentasTesoreria).set({ saldoInicial: new Decimal(b.importe).toFixed(2), fechaSaldoInicial: b.fecha }).where(eq(cuentasTesoreria.id, f.cuentaTesoreriaId));
+        await tx.insert(fondosValores).values({ fondoId: id, fecha: b.fecha, valorCuotaparte: new Decimal(b.importe).div(b.cuotapartes).toFixed(6) }).onConflictDoNothing();
+        return op;
+      }
       const banco = await this.cuentaDe(tx, f.sociedadId, b.cuentaBancoId, b.tipo === 'suscripcion' ? 'el banco de donde sale la plata' : 'el banco adonde entra la plata');
       if (b.tipo === 'rescate') {
         const ops = await tx.select().from(fondosOperaciones).where(and(eq(fondosOperaciones.fondoId, id), eq(fondosOperaciones.anulado, false)));

@@ -6,7 +6,7 @@ import type { CuentaTesoreria } from '../../lib/caja';
 import { fecha, hoyIso, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
 
-interface Operacion { id: string; tipo: 'suscripcion' | 'rescate'; fecha: string; importe: string; cuotapartes: string; cuentaBancoId: string | null }
+interface Operacion { id: string; tipo: 'suscripcion' | 'rescate' | 'saldo_inicial'; fecha: string; importe: string; cuotapartes: string; cuentaBancoId: string | null }
 interface Fondo { id: string; nombre: string; administradora: string | null; moneda: string; operaciones: Operacion[]; ultimoValor: { fecha: string; valorCuotaparte: string } | null; cuotapartes: string; suscripto: string; rescatado: string; invertidoNeto: string; valorActual: string | null; ganancia: string | null; rendimiento: number | null }
 
 /** Fondos comunes de inversión: tenencia, valor actual y rendimiento. */
@@ -47,7 +47,7 @@ export function Fondos() {
               </dl>
               <Tabla filas={f.operaciones.slice(0, 8)} clave={(o) => o.id} vacio="Sin operaciones." columnas={[
                 { titulo: 'Fecha', celda: (o) => fecha(o.fecha) },
-                { titulo: 'Operación', celda: (o) => (o.tipo === 'suscripcion' ? 'Suscripción' : 'Rescate') },
+                { titulo: 'Operación', celda: (o) => (o.tipo === 'suscripcion' ? 'Suscripción' : o.tipo === 'saldo_inicial' ? 'Tenencia inicial' : 'Rescate') },
                 { titulo: 'Importe', numerica: true, celda: (o) => numero(o.importe) },
                 { titulo: 'Cuotapartes', numerica: true, celda: (o) => numero(o.cuotapartes, 2) },
                 { titulo: 'Valor cuotaparte', numerica: true, celda: (o) => numero(Number(o.importe) / Number(o.cuotapartes), 4) },
@@ -83,19 +83,23 @@ function FormOperacion({ fondo, alListo }: { fondo: Fondo; alListo: () => void }
   const { sociedad } = useSesion();
   const cuentas = useQuery({ queryKey: ['caja-cuentas', sociedad?.id], queryFn: () => api<CuentaTesoreria[]>('/caja/cuentas') });
   const [d, setD] = useState({ tipo: 'suscripcion', fecha: hoyIso(), importe: '', cuotapartes: '', cuentaBancoId: '' });
-  const m = useMutation({ mutationFn: () => api(`/caja/fondos/${fondo.id}/operaciones`, { cuerpo: { ...d, importe: n(d.importe), cuotapartes: n(d.cuotapartes) } }), onSuccess: alListo });
+  const m = useMutation({ mutationFn: () => api(`/caja/fondos/${fondo.id}/operaciones`, { cuerpo: { ...d, cuentaBancoId: d.tipo === 'saldo_inicial' ? null : d.cuentaBancoId, importe: n(d.importe), cuotapartes: n(d.cuotapartes) } }), onSuccess: alListo });
   return (
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
       {m.isError && <Aviso tipo="error">{mensajeDeError(m.error)}</Aviso>}
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Operación"><Selector value={d.tipo} onChange={(e) => setD({ ...d, tipo: e.target.value })}><option value="suscripcion">Suscripción</option><option value="rescate">Rescate</option></Selector></Campo>
+        <Campo etiqueta="Operación"><Selector value={d.tipo} onChange={(e) => setD({ ...d, tipo: e.target.value })}><option value="suscripcion">Suscripción</option><option value="rescate">Rescate</option>{!fondo.operaciones?.length && <option value="saldo_inicial">Tenencia inicial (sin mover el banco)</option>}</Selector></Campo>
         <Campo etiqueta="Fecha"><Entrada type="date" value={d.fecha} onChange={(e) => setD({ ...d, fecha: e.target.value })} /></Campo>
         <Campo etiqueta="Importe ($)"><Entrada inputMode="decimal" value={d.importe} onChange={(e) => setD({ ...d, importe: e.target.value })} required /></Campo>
         <Campo etiqueta="Cuotapartes" ayuda={d.tipo === 'rescate' ? `Hay ${numero(fondo.cuotapartes, 2)}` : undefined}><Entrada inputMode="decimal" value={d.cuotapartes} onChange={(e) => setD({ ...d, cuotapartes: e.target.value })} required /></Campo>
       </div>
-      <Campo etiqueta={d.tipo === 'suscripcion' ? 'Sale del banco' : 'Entra al banco'}>
-        <Selector value={d.cuentaBancoId} onChange={(e) => setD({ ...d, cuentaBancoId: e.target.value })} required><option value="">Elegí el banco</option>{cuentas.data?.filter((c) => c.tipo === 'banco' && c.activo).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Selector>
-      </Campo>
+      {d.tipo === 'saldo_inicial' ? (
+        <p className="text-sm text-texto-suave">Las cuotapartes que ya tenías a esa fecha, como figuran en el extracto. No mueve ningún banco ni cuenta como ingreso.</p>
+      ) : (
+        <Campo etiqueta={d.tipo === 'suscripcion' ? 'Sale del banco' : 'Entra al banco'}>
+          <Selector value={d.cuentaBancoId} onChange={(e) => setD({ ...d, cuentaBancoId: e.target.value })} required><option value="">Elegí el banco</option>{cuentas.data?.filter((c) => c.tipo === 'banco' && c.activo).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Selector>
+        </Campo>
+      )}
       {n(d.importe) > 0 && n(d.cuotapartes) > 0 && <p className="text-sm text-texto-suave">Valor de la cuotaparte: {numero(n(d.importe) / n(d.cuotapartes), 4)}</p>}
       <div className="flex justify-end"><Boton type="submit" ocupado={m.isPending}>Guardar</Boton></div>
     </form>

@@ -44,6 +44,21 @@ describe('fondos de inversión', () => {
     const f = (await S(a.get('/api/caja/fondos'))).body[0];
     expect(f).toMatchObject({ cuotapartes: '950', valorActual: '40850000.00', ganancia: '2950000.00' });
   });
+  it('la tenencia inicial de un fondo no mueve bancos y fija el saldo de la cuenta del fondo', async () => {
+    const r = await S(a.post('/api/caja/fondos', { nombre: 'FBA Renta Pesos', administradora: 'BBVA Asset Management' }));
+    const id = r.body.id;
+    const antes = await saldo('Galicia');
+    expect((await a.post(`/api/caja/fondos/${id}/operaciones`, { tipo: 'saldo_inicial', fecha: '2026-11-30', importe: 66532237.83, cuotapartes: 327375.01 })).status).toBe(201);
+    expect(await saldo('Galicia')).toBe(antes);
+    expect(await saldo('FBA Renta Pesos')).toBe(66532237.83);
+    const f = (await S(a.get('/api/caja/fondos'))).body.find((x: { id: string }) => x.id === id);
+    // La cuotaparte se guarda con 6 decimales: el valor puede diferir en centavos del extracto
+    expect(f.cuotapartes).toBe('327375.01');
+    expect(Math.abs(Number(f.valorActual) - 66532237.83)).toBeLessThan(1);
+    expect(Math.abs(Number(f.ganancia))).toBeLessThan(1);
+    // Va una sola vez y antes de cualquier operación
+    expect((await a.post(`/api/caja/fondos/${id}/operaciones`, { tipo: 'saldo_inicial', fecha: '2026-11-30', importe: 1, cuotapartes: 1 })).status).toBe(400);
+  });
 });
 
 describe('cheques', () => {
