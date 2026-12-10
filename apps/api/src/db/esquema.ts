@@ -533,3 +533,71 @@ export const pagosAplicaciones = pgTable('pagos_aplicaciones', {
   importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
   ...trazabilidad,
 });
+
+// ───────────────────────── Fondos de inversión y cheques ─────────────────────────
+
+export const fondos = pgTable('fondos', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+  nombre: text('nombre').notNull(),
+  administradora: text('administradora'),
+  moneda: varchar('moneda', { length: 3 }).notNull().default('ARS').references(() => monedas.codigo),
+  /** Cuenta de tesorería que refleja el fondo (tipo inversión), si se lleva. */
+  cuentaTesoreriaId: uuid('cuenta_tesoreria_id').references(() => cuentasTesoreria.id),
+  activo: boolean('activo').notNull().default(true),
+  ...trazabilidad,
+});
+
+export const fondosOperaciones = pgTable('fondos_operaciones', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  fondoId: uuid('fondo_id').notNull().references(() => fondos.id),
+  tipo: text('tipo').notNull(), // suscripcion, rescate
+  fecha: date('fecha').notNull(),
+  importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+  cuotapartes: numeric('cuotapartes', { precision: 20, scale: 6 }).notNull(),
+  /** Banco de donde sale (suscripción) o adonde entra (rescate). */
+  cuentaBancoId: uuid('cuenta_banco_id').references(() => cuentasTesoreria.id),
+  nota: text('nota'),
+  anulado: boolean('anulado').notNull().default(false),
+  ...trazabilidad,
+});
+
+export const fondosValores = pgTable(
+  'fondos_valores',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    fondoId: uuid('fondo_id').notNull().references(() => fondos.id),
+    fecha: date('fecha').notNull(),
+    valorCuotaparte: numeric('valor_cuotaparte', { precision: 20, scale: 6 }).notNull(),
+    ...trazabilidad,
+  },
+  (t) => [uniqueIndex('fondos_valores_fecha').on(t.fondoId, t.fecha)],
+);
+
+export const cheques = pgTable(
+  'cheques',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
+    tipo: text('tipo').notNull(), // recibido, emitido
+    formato: text('formato').notNull().default('echeq'), // fisico, echeq
+    numero: text('numero').notNull(),
+    banco: text('banco'),
+    librador: text('librador'),
+    cuitLibrador: text('cuit_librador'),
+    beneficiario: text('beneficiario'),
+    importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+    fechaEmision: date('fecha_emision').notNull(),
+    fechaPago: date('fecha_pago').notNull(),
+    clienteId: uuid('cliente_id').references(() => clientes.id),
+    proveedorId: uuid('proveedor_id').references(() => proveedores.id),
+    estado: text('estado').notNull(),
+    /** Banco donde se depositó (recibido) o contra el que se emitió (emitido). */
+    cuentaTesoreriaId: uuid('cuenta_tesoreria_id').references(() => cuentasTesoreria.id),
+    fechaDeposito: date('fecha_deposito'),
+    endosadoA: text('endosado_a'),
+    nota: text('nota'),
+    ...trazabilidad,
+  },
+  (t) => [index('cheques_pago').on(t.sociedadId, t.fechaPago)],
+);

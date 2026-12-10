@@ -71,6 +71,20 @@
       "when": 1796909436134,
       "tag": "0009_compras_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796910135976,
+      "tag": "0010_fondos_cheques",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796910136569,
+      "tag": "0011_fondos_cheques_auditoria",
+      "breakpoints": true
     }
   ]
 }

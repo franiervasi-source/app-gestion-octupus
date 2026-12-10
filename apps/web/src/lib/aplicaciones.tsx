@@ -34,6 +34,8 @@ export const APLICACIONES: Aplicacion[] = [
   { id: 'balance', nombre: 'Sumas y saldos', descripcion: 'Balance de comprobación y mayor', ruta: '/contabilidad/sumas-y-saldos', grupo: 'Finanzas', permiso: 'contabilidad:ver', modulo: 'contabilidad', icono: 'grafico' },
   { id: 'iva', nombre: 'Libro IVA Ventas', descripcion: 'Base de la DDJJ de IVA', ruta: '/contabilidad/iva-ventas', grupo: 'Finanzas', permiso: 'contabilidad:ver', modulo: 'contabilidad', icono: 'impuesto' },
   { id: 'caja', nombre: 'Caja y bancos', descripcion: 'Movimientos, extractos y saldos', ruta: '/caja', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'banco' },
+  { id: 'cheques', nombre: 'Cheques', descripcion: 'Cartera, depósitos y vencimientos', ruta: '/caja/cheques', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'cobro' },
+  { id: 'fondos', nombre: 'Fondos de inversión', descripcion: 'Tenencia y rendimiento', ruta: '/caja/fondos', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'grafico' },
   { id: 'compras', nombre: 'Compras y pagos', descripcion: 'Facturas recibidas y órdenes de pago', ruta: '/compras', grupo: 'Finanzas', permiso: 'compras:ver', modulo: 'compras', icono: 'carrito' },
   { id: 'impuestos', nombre: 'Retenciones sufridas', descripcion: 'Las que practicaron los clientes', ruta: '/ventas/retenciones', grupo: 'Finanzas', permiso: 'ventas:ver', modulo: 'ventas', icono: 'impuesto' },
   { id: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Asignaciones, imputación y ocupación', ruta: '/m/proyectos', grupo: 'Operación', permiso: 'proyectos:ver', modulo: 'proyectos', icono: 'reloj' },

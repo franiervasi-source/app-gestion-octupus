@@ -67,6 +67,13 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Pago: Proveedores (D) a Banco (lo transferido) + Retenciones a depositar SICORE (las practicadas) | `asientoDePago` |
 | Las retenciones que practicamos se cargan a mano en cada pago (la app no calcula todavía la escala de Ganancias) | `Pagos.tsx` |
 
+## Cheques y fondos (tomadas por defecto, a confirmar)
+
+| Regla | Dónde |
+| --- | --- |
+| Un cheque recibido mueve el banco al acreditarse, no al depositarse; el emitido, al debitarse | `movimientoDeCheque` |
+| Las suscripciones y rescates de fondos van al rubro Transferencias › Entre cuentas propias (no suman al resultado); la ganancia del fondo se ve en la pantalla de fondos, no en el EERR | `TesoreriaController.operar` |
+
 ## Costo hora teórico (pendiente: pregunta 11)
 
 Implementado en `packages/dominio/src/costo-hora.ts`, con todos los parámetros configurables:

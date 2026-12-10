@@ -4,3 +4,4 @@ export * from './participacion';
 export * from './ventas';
 export * from './contabilidad';
 export * from './gestion';
+export * from './tesoreria';

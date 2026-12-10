@@ -12,6 +12,8 @@ import { Ingresar } from './paginas/ingreso/Ingresar';
 import { SegundoFactor } from './paginas/ingreso/SegundoFactor';
 import { Modulo } from './paginas/Modulo';
 import { Caja } from './paginas/caja/Caja';
+import { Cheques } from './paginas/caja/Cheques';
+import { Fondos } from './paginas/caja/Fondos';
 import { Cuentas } from './paginas/caja/Cuentas';
 import { Movimientos } from './paginas/caja/Movimientos';
 import { Rubros } from './paginas/caja/Rubros';
@@ -68,6 +70,8 @@ export function App() {
         </Route>
         <Route path="caja" element={<Caja />}>
           <Route index element={<Movimientos />} />
+          <Route path="cheques" element={<Cheques />} />
+          <Route path="fondos" element={<Fondos />} />
           <Route path="cuentas" element={<Cuentas />} />
           <Route path="rubros" element={<Rubros />} />
         </Route>

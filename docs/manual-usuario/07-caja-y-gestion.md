@@ -18,3 +18,19 @@ Ingresos, egresos y resultado por mes, en pesos o en dólares (BNA vendedor prom
 
 ## Vista de accionistas
 El año en dólares en una pantalla: ingresos, resultado y margen, caja y bancos, lo que hay por cobrar (y lo atrasado), principales clientes, en qué se gasta y la cobranza de los próximos meses. Se ve bien en el celular.
+
+## Cheques
+Recibidos (de clientes) y emitidos (a proveedores), físicos o e-cheq. Arriba: lo que hay en cartera, lo depositado sin acreditar, lo emitido sin debitar y lo que vence en los próximos 7 días (resaltado).
+
+Acciones de un cheque recibido:
+- **Depositar**: se elige el banco y la fecha; pasa a "Depositado".
+- **Marcar acreditado**: entra el dinero en ese banco (se crea el movimiento solo).
+- **Endosar**: se indica a quién se entrega; sale de la cartera.
+- **Marcar rechazado**: si ya estaba acreditado, se revierte el movimiento del banco.
+
+Un cheque emitido se carga contra un banco; al **marcarlo debitado** sale el dinero de ese banco. También se puede **anular**.
+
+## Fondos de inversión
+Cada fondo con sus cuotapartes, el último valor de la cuotaparte, lo invertido, el valor actual y el rendimiento.
+- **Suscribir o rescatar**: importe, cuotapartes y banco. Mueve el banco y la cuenta del fondo; no cuenta como ingreso ni gasto en el EERR. No deja rescatar más cuotapartes de las que hay.
+- **Cargar valor cuotaparte**: el valor del día, para ver cuánto vale hoy la tenencia.
