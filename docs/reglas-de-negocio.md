@@ -145,3 +145,19 @@ Ver el documento de propuesta. Las que bloquean módulos:
 - Las líneas exentas o no gravadas no llevan IVA. En las facturas B, C y E se proponen como no gravadas.
 - La *fecha DDJJ* define en qué período del libro IVA compras entra la factura.
 - Percepciones: IIBB por provincia (códigos del Convenio Multilateral) e IVA. Las de Ganancias no se cargan por ahora.
+
+## Facturación de ventas en Argentina (confirmado 14/12/2026)
+Observado en APPLYSYS con la FCE A 0007-00000266 (Claro) y la FCE A 0007-00000267 (Edenor), y confirmado por Juan Ignacio.
+- **Tipo de cambio:** dólar divisa vendedor del Banco Nación del día hábil anterior a la factura (el 11/12 para una factura del lunes 14/12). Va como leyenda en la línea: `TC BNA DIVISA VENTA $1629.00| 11/12/2026`.
+- **Comentarios de cada línea:** número de oferta u orden de compra del cliente y número de documento.
+- **Asiento:** Deudores por ventas en pesos (1131) al debe; Ventas (411) por línea e IVA débito fiscal (21711) al haber.
+- **Factura de Crédito Electrónica MiPyME (FCE):** siempre que se pueda, se factura como FCE (punto de venta 0007); si no, como Factura A común (punto de venta 0006). La app propone el tipo:
+  - FCE cuando el cliente es gran empresa obligada a recibirla y el total en pesos llega al monto mínimo de ARCA ($ 5.549.862 desde el 14/04/2026, Resolución 1/2026 de la Secretaría de Industria). El monto mínimo es un parámetro con fecha de vigencia.
+  - Factura A común cuando no se llega al mínimo, o cuando el cliente no acepta FCE por cuestiones impositivas propias (marca en el cliente, con comentario).
+  - Con el certificado de ARCA, la app consulta a ARCA si el cliente está obligado y desde qué monto (servicio de FCE, consulta de monto obligado de recepción). Hasta entonces se usa la marca del cliente.
+  - El usuario siempre puede cambiar el tipo propuesto; la app guarda el motivo.
+- **Diferencia de cambio:** cuando el cliente paga en pesos a un dólar distinto del de la factura, se emite una nota de débito (o de crédito) por la diferencia. La app la calcula al cargar el cobro.
+- **Vista previa:** la de APPLYSYS muestra mal el desglose de IVA; la de la app tiene que mostrar los mismos importes que la factura emitida.
+
+## Asistente IA (14/12/2026)
+- Tope de 4 USD por mes, pagado aparte a Anthropic (no suma al presupuesto de AWS). Se retoma más adelante; no se construye todavía.
