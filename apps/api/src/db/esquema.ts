@@ -89,6 +89,8 @@ export const usuarios = pgTable('usuarios', {
   activo: boolean('activo').notNull().default(true),
   mfaSecretoCifrado: text('mfa_secreto_cifrado'),
   mfaActivo: boolean('mfa_activo').notNull().default(false),
+  /** Cómo se verifica el segundo factor: 'email' (código por mail en cada ingreso) o 'totp' (app autenticadora). */
+  segundoFactor: text('segundo_factor').notNull().default('email'),
   intentosFallidos: integer('intentos_fallidos').notNull().default(0),
   bloqueadoHasta: ts('bloqueado_hasta'),
   ultimoIngreso: ts('ultimo_ingreso'),
@@ -102,6 +104,22 @@ export const codigosRecuperacion = pgTable('codigos_recuperacion', {
   usadoEl: ts('usado_el'),
   creadoEl: ts('creado_el').notNull().defaultNow(),
 });
+
+/** Códigos de ingreso enviados por email. Se guarda solo el hash; vencen a los 10 minutos. */
+export const codigosIngreso = pgTable(
+  'codigos_ingreso',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sesionId: uuid('sesion_id').notNull().references(() => sesiones.id, { onDelete: 'cascade' }),
+    usuarioId: uuid('usuario_id').notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+    hash: text('hash').notNull(),
+    intentos: integer('intentos').notNull().default(0),
+    expiraEl: ts('expira_el').notNull(),
+    usadoEl: ts('usado_el'),
+    creadoEl: ts('creado_el').notNull().defaultNow(),
+  },
+  (t) => [index('codigos_ingreso_sesion').on(t.sesionId)],
+);
 
 export const sesiones = pgTable(
   'sesiones',

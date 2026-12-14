@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { authenticator } from 'otplib';
 import { Client } from 'pg';
 import request from 'supertest';
-import { agente, baseLimpia, CLAVE_NUEVA, crearApp, primerIngreso, type Agente } from './utiles';
+import { agente, baseLimpia, CLAVE_NUEVA, crearApp, primerIngreso, ultimoCodigo, usarAppAutenticadora, type Agente } from './utiles';
 
 let app: INestApplication;
 let claveAdmin: string;
@@ -33,8 +33,9 @@ describe('acceso sin sesión', () => {
   });
 });
 
-describe('primer ingreso del administrador', () => {
+describe('primer ingreso del administrador (con app autenticadora)', () => {
   it('con la clave temporal queda pendiente el alta de 2FA y no puede usar la app', async () => {
+    await usarAppAutenticadora('admin@octupus.test');
     admin = agente(app);
     const r = await admin.post('/api/auth/ingresar', { email: 'Admin@Octupus.test', clave: claveAdmin });
     expect(r.status).toBe(200);
@@ -162,6 +163,69 @@ describe('usuarios, roles y permisos', () => {
     const adm = roles.find((r) => r.nombre === 'Administrador')!;
     const r = await admin.patch(`/api/roles/${adm.id}`, { nombre: 'Administrador', permisos: ['ventas:ver'] });
     expect(r.status).toBe(400);
+  });
+});
+
+describe('código de ingreso por email', () => {
+  const email = 'codigo@octupus.test';
+  let clave: string;
+
+  it('a un usuario nuevo le llega un código por email después de la clave', async () => {
+    const r = await admin.post('/api/usuarios', { email, nombre: 'Con Código', asignaciones: [] });
+    clave = r.body.claveTemporal;
+    const a = agente(app);
+    const i = await a.post('/api/auth/ingresar', { email, clave });
+    expect(i.body).toMatchObject({ paso: 'codigo_email', email: 'co***o@octupus.test' });
+    expect((await a.get('/api/auth/yo')).body.paso).toBe('codigo_email');
+    const codigo = ultimoCodigo(email);
+    expect(codigo).toMatch(/^\d{6}$/);
+    // Un código equivocado no entra; el correcto sí, y sirve una sola vez
+    const otro = codigo === '000000' ? '111111' : '000000';
+    expect((await a.post('/api/auth/2fa/verificar', { codigo: otro })).status).toBe(401);
+    expect((await a.post('/api/auth/2fa/verificar', { codigo })).status).toBe(200);
+    expect((await a.get('/api/auth/yo')).body.paso).toBe('cambiar_clave');
+    expect((await a.post('/api/auth/cambiar-clave', { actual: clave, nueva: CLAVE_NUEVA })).status).toBe(200);
+  });
+
+  it('el código de una sesión no sirve en otra y no se puede pedir otro antes de un minuto', async () => {
+    const a = agente(app);
+    await a.post('/api/auth/ingresar', { email, clave: CLAVE_NUEVA });
+    const codigoA = ultimoCodigo(email);
+    const r = await a.post('/api/auth/2fa/reenviar');
+    expect(r.status).toBe(400);
+    expect(r.body.mensaje).toMatch(/Esperá \d+ segundos/);
+    const b = agente(app);
+    await b.post('/api/auth/ingresar', { email, clave: CLAVE_NUEVA });
+    expect((await b.post('/api/auth/2fa/verificar', { codigo: codigoA })).status).toBe(401);
+    expect((await b.post('/api/auth/2fa/verificar', { codigo: ultimoCodigo(email) })).status).toBe(200);
+  });
+
+  it('después de 5 intentos equivocados el código deja de servir', async () => {
+    const a = agente(app);
+    await a.post('/api/auth/ingresar', { email, clave: CLAVE_NUEVA });
+    const codigo = ultimoCodigo(email);
+    const malo = codigo === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 4; i++) expect((await a.post('/api/auth/2fa/verificar', { codigo: malo })).status).toBe(401);
+    const quinto = await a.post('/api/auth/2fa/verificar', { codigo: malo });
+    expect(quinto.body.mensaje).toMatch(/Demasiados intentos/);
+    expect((await a.post('/api/auth/2fa/verificar', { codigo })).status).toBe(401);
+  });
+
+  it('un código vencido no sirve', async () => {
+    const a = agente(app);
+    await a.post('/api/auth/ingresar', { email, clave: CLAVE_NUEVA });
+    const codigo = ultimoCodigo(email);
+    const c = new Client({ connectionString: process.env.DATABASE_URL });
+    await c.connect();
+    await c.query("update codigos_ingreso set expira_el = now() - interval '1 minute' where usado_el is null");
+    await c.end();
+    const r = await a.post('/api/auth/2fa/verificar', { codigo });
+    expect(r.status).toBe(401);
+    expect(r.body.mensaje).toMatch(/venció/);
+  });
+
+  it('sin código pendiente no se puede pedir uno', async () => {
+    expect((await admin.post('/api/auth/2fa/reenviar')).status).toBe(401);
   });
 });
 

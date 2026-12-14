@@ -28,6 +28,10 @@ services:
       WEB_ORIGIN: https://${DOMINIO}
       APP_VERSION: ${VERSION}
       NODE_OPTIONS: --max-old-space-size=160
+      SES_REGION: us-east-1
+      MAIL_FROM: ${MAIL_FROM}
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    volumes: ["./aws:/aws:ro"]
     depends_on: { db: { condition: service_healthy } }
     restart: always
   caddy:

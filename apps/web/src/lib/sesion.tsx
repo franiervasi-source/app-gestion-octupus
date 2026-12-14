@@ -7,7 +7,7 @@ export interface Yo {
   id: string;
   email: string;
   nombre: string;
-  paso: 'alta_2fa' | 'verificar_2fa' | 'cambiar_clave' | 'listo';
+  paso: 'alta_2fa' | 'verificar_2fa' | 'codigo_email' | 'cambiar_clave' | 'listo';
   permisos: Record<string, string[]>;
 }
 export interface ModuloMenu {
@@ -45,7 +45,7 @@ export const useSesion = () => {
   return v;
 };
 
-export const rutaDePaso = (paso?: string) => (paso === 'alta_2fa' || paso === 'verificar_2fa' ? '/ingresar/2fa' : paso === 'cambiar_clave' ? '/ingresar/clave' : '/ingresar');
+export const rutaDePaso = (paso?: string) => (paso === 'alta_2fa' || paso === 'verificar_2fa' || paso === 'codigo_email' ? '/ingresar/2fa' : paso === 'cambiar_clave' ? '/ingresar/clave' : '/ingresar');
 
 /** Carga quién es el usuario, su menú y las sociedades. Si falta algún paso del ingreso, lo manda ahí. */
 export function ProveedorSesion({ children }: { children: ReactNode }) {

@@ -35,6 +35,16 @@ aws sns list-subscriptions-by-topic --region $R1 --topic-arn "$SNS" --query 'Sub
   aws sns subscribe --region $R1 --topic-arn "$SNS" --protocol email --notification-endpoint "$EMAIL_AVISOS" >/dev/null
 put avisos-sns "$SNS"
 
+log "Correo para los códigos de ingreso (SES: 0,10 USD cada 1.000 mails)"
+DOMINIO_CORREO=${DOMINIO_CORREO:-octupus.com}
+# El dominio se verifica con 3 registros DKIM en su DNS; mientras tanto sirve la dirección de avisos (se verifica con un clic)
+aws sesv2 get-email-identity --region $R1 --email-identity "$DOMINIO_CORREO" >/dev/null 2>&1 || aws sesv2 create-email-identity --region $R1 --email-identity "$DOMINIO_CORREO" >/dev/null
+aws sesv2 get-email-identity --region $R1 --email-identity "$EMAIL_AVISOS" >/dev/null 2>&1 || aws sesv2 create-email-identity --region $R1 --email-identity "$EMAIL_AVISOS" >/dev/null
+echo "Registros DKIM para el DNS de $DOMINIO_CORREO (tipo CNAME):"
+for t in $(aws sesv2 get-email-identity --region $R1 --email-identity "$DOMINIO_CORREO" --query 'DkimAttributes.Tokens' --output text); do echo "  $t._domainkey.$DOMINIO_CORREO -> $t.dkim.amazonses.com"; done
+echo "Estado: dominio $(aws sesv2 get-email-identity --region $R1 --email-identity "$DOMINIO_CORREO" --query VerificationStatus --output text), $EMAIL_AVISOS $(aws sesv2 get-email-identity --region $R1 --email-identity "$EMAIL_AVISOS" --query VerificationStatus --output text)"
+for E in produccion desarrollo; do [ -n "$(ps $E/MAIL_FROM)" ] || put $E/MAIL_FROM "Octupus Gestion <$EMAIL_AVISOS>"; done
+
 log "Rol de los servidores (sin claves: se registran en Systems Manager)"
 aws iam get-role --role-name octupus-servidores >/dev/null 2>&1 || aws iam create-role --role-name octupus-servidores \
   --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ssm.amazonaws.com"},"Action":"sts:AssumeRole"}]}' >/dev/null
@@ -43,6 +53,7 @@ aws iam put-role-policy --role-name octupus-servidores --policy-name octupus-ser
  {\"Effect\":\"Allow\",\"Action\":[\"ssm:GetParameter\"],\"Resource\":\"arn:aws:ssm:$R1:$CUENTA:parameter/octupus/*\"},
  {\"Effect\":\"Allow\",\"Action\":[\"ecr:GetAuthorizationToken\",\"ecr:BatchGetImage\",\"ecr:GetDownloadUrlForLayer\"],\"Resource\":\"*\"},
  {\"Effect\":\"Allow\",\"Action\":[\"sns:Publish\"],\"Resource\":\"$SNS\"},
+ {\"Effect\":\"Allow\",\"Action\":[\"ses:SendEmail\"],\"Resource\":\"arn:aws:ses:$R1:$CUENTA:identity/*\"},
  {\"Effect\":\"Allow\",\"Action\":[\"lightsail:GetDomain\",\"lightsail:UpdateDomainEntry\"],\"Resource\":\"*\"}]}"
 
 log "IPs fijas (sin costo mientras estén asignadas)"

@@ -13,6 +13,7 @@
 | Secretos en Parameter Store estándar, Systems Manager para servidores propios (nivel estándar) | 0 |
 | DNS en Lightsail | 0 |
 | Avisos por email (SNS, hasta 1.000 por mes) | 0 |
+| Códigos de ingreso por email (SES: 0,10 USD cada 1.000 mails; unos 600 por mes con 20 personas). Lo cubren los créditos; sin créditos llevaría el total a 10,06 y hace falta la autorización de Juan Ignacio | 0,06 |
 | **Fijo** | **10,00** |
 | Imágenes en ECR (5 versiones) y su descarga en cada publicación | centavos |
 

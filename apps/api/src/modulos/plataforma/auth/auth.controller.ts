@@ -6,7 +6,7 @@ import { config } from '../../../comun/config';
 import { Ip, Publico, SesionParcial, Usuario, type UsuarioSesion } from '../../../comun/decoradores';
 import { ValidarZod } from '../../../comun/zod.pipe';
 import { MODULOS } from '../../../comun/permisos';
-import { AuthService } from './auth.service';
+import { AuthService, pasoSegundoFactor } from './auth.service';
 import { COOKIE_SESION, SesionesService } from './sesiones.service';
 
 const esquemaIngreso = z.object({ email: z.string().email('Email inválido'), clave: z.string().min(1, 'Ingresá la clave') });
@@ -25,7 +25,7 @@ export class AuthController {
   @Post('ingresar')
   @HttpCode(200)
   async ingresar(@Body(new ValidarZod(esquemaIngreso)) b: z.infer<typeof esquemaIngreso>, @Ip() ip: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const { token, paso } = await this.auth.ingresar(b.email, b.clave, ip, req.headers['user-agent']);
+    const { token, paso, email } = await this.auth.ingresar(b.email, b.clave, ip, req.headers['user-agent']);
     res.cookie(COOKIE_SESION, token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -33,7 +33,7 @@ export class AuthController {
       maxAge: config().SESION_MAXIMA_MIN * 60_000,
       path: '/',
     });
-    return { paso };
+    return { paso, email };
   }
 
   @SesionParcial()
@@ -48,6 +48,15 @@ export class AuthController {
   @HttpCode(200)
   confirmar(@Usuario() u: UsuarioSesion, @Body(new ValidarZod(esquemaCodigo)) b: { codigo: string }, @Ip() ip: string) {
     return this.auth.confirmarAlta2fa(u.id, u.sesionId, b.codigo, ip);
+  }
+
+  /** Vuelve a mandar el código por email (como máximo uno por minuto y cinco por ingreso). */
+  @SesionParcial()
+  @Post('2fa/reenviar')
+  @HttpCode(200)
+  reenviar(@Usuario() u: UsuarioSesion, @Ip() ip: string) {
+    if (u.mfaVerificada || u.segundoFactor !== 'email') throw new UnauthorizedException('No hay un código pendiente');
+    return this.auth.enviarCodigoEmail(u.id, u.email, u.sesionId, ip);
   }
 
   @SesionParcial()
@@ -78,7 +87,7 @@ export class AuthController {
   @SesionParcial()
   @Get('yo')
   yo(@Usuario() u: UsuarioSesion) {
-    const paso = !u.mfaVerificada ? (u.mfaActivo ? 'verificar_2fa' : 'alta_2fa') : u.debeCambiarClave ? 'cambiar_clave' : 'listo';
+    const paso = !u.mfaVerificada ? pasoSegundoFactor(u) : u.debeCambiarClave ? 'cambiar_clave' : 'listo';
     return { id: u.id, email: u.email, nombre: u.nombre, paso, permisos: paso === 'listo' ? u.permisos : {} };
   }
 

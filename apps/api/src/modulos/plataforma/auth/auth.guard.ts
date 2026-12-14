@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PERMISO, PUBLICO, RequestConUsuario, SESION_PARCIAL, tienePermiso } from '../../../comun/decoradores';
+import { pasoSegundoFactor } from './auth.service';
 import { COOKIE_SESION, SesionesService } from './sesiones.service';
 
 const METODOS_QUE_ESCRIBEN = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -31,7 +32,7 @@ export class AutenticacionGuard implements CanActivate {
     req.usuario = usuario;
 
     if (!meta<boolean>(SESION_PARCIAL)) {
-      if (!usuario.mfaVerificada) throw new UnauthorizedException({ mensaje: 'Falta verificar el segundo factor', paso: usuario.mfaActivo ? 'verificar_2fa' : 'alta_2fa' });
+      if (!usuario.mfaVerificada) throw new UnauthorizedException({ mensaje: 'Falta verificar el segundo factor', paso: pasoSegundoFactor(usuario) });
       if (usuario.debeCambiarClave) throw new ForbiddenException({ mensaje: 'Tenés que cambiar tu clave', paso: 'cambiar_clave' });
     }
 
