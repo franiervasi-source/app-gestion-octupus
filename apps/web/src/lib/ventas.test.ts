@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { etiquetaMes, leerGantt } from './ventas';
+import { etiquetaMes, leerGantt, cantidadDeCuotas, ivaDe } from './ventas';
 
 describe('lectura del Gantt de contratos', () => {
   it('encuentra los encabezados aunque haya filas vacías arriba y lee fechas y montos', () => {
@@ -20,5 +20,17 @@ describe('lectura del Gantt de contratos', () => {
   });
   it('etiqueta de mes', () => {
     expect(etiquetaMes('2027-03-01')).toBe('mar-27');
+  });
+});
+
+describe('contratos armados en la app', () => {
+  it('cuenta las cuotas según la frecuencia', () => {
+    expect(cantidadDeCuotas('2027-01', '2027-12', 1)).toBe(12);
+    expect(cantidadDeCuotas('2026-11', '2027-12', 3)).toBe(5);
+    expect(cantidadDeCuotas('2027-05', '2027-01', 1)).toBe(0);
+  });
+  it('calcula IVA por alícuota', () => {
+    expect(ivaDe(1000, 21)).toEqual({ iva: 210, total: 1210 });
+    expect(ivaDe(1000, 10.5)).toEqual({ iva: 105, total: 1105 });
   });
 });

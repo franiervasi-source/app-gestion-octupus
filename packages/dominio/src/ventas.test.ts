@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cobranzaProyectada, importeAlCobrar, pendienteEnMoneda, type ComprobanteVenta, estadoCuota, facturasConSaldo, sumarDias, totalCancelado } from './ventas';
+import { ALICUOTAS_IVA, ivaDe, periodosDeContrato, cobranzaProyectada, importeAlCobrar, pendienteEnMoneda, type ComprobanteVenta, estadoCuota, facturasConSaldo, sumarDias, totalCancelado } from './ventas';
 
 const fc = (id: string, totalLocal: number, extra: Partial<ComprobanteVenta> = {}): ComprobanteVenta => ({ id, tipo: 'FC', fecha: '2027-01-05', vencimiento: '2027-02-04', moneda: 'USD', totalMoneda: totalLocal / 1500, totalLocal, aplicaA: null, anulado: false, ...extra });
 const HOY = '2027-01-20';
@@ -88,5 +88,26 @@ describe('cobro de facturas en dólares', () => {
     expect(importeAlCobrar(pendienteEnMoneda(f), 1520.5).toNumber()).toBe(76025);
     const [saldada] = facturasConSaldo([fc('f2', 150000)], [{ comprobanteId: 'f2', importe: 150000, fecha: HOY }], HOY);
     expect(pendienteEnMoneda(saldada).toNumber()).toBe(0);
+  });
+});
+
+describe('contratos armados en la app', () => {
+  it('genera los meses según la frecuencia', () => {
+    expect(periodosDeContrato('2027-01', '2027-03')).toEqual(['2027-01-01', '2027-02-01', '2027-03-01']);
+    expect(periodosDeContrato('2026-11', '2027-12', 3)).toEqual(['2026-11-01', '2027-02-01', '2027-05-01', '2027-08-01', '2027-11-01']);
+    expect(periodosDeContrato('2027-06', '2027-06')).toEqual(['2027-06-01']);
+    expect(periodosDeContrato('2027-01', '2028-12', 12)).toHaveLength(2);
+  });
+  it('rechaza rangos inválidos', () => {
+    expect(() => periodosDeContrato('2027-05', '2027-01')).toThrow(/anterior/);
+    expect(() => periodosDeContrato('2027-1', '2027-03')).toThrow(/AAAA-MM/);
+    expect(() => periodosDeContrato('2020-01', '2031-02')).toThrow(/10 años/);
+  });
+  it('calcula IVA y total por alícuota', () => {
+    expect(ivaDe(1000, 21)).toMatchObject({ iva: expect.anything() });
+    expect(ivaDe(1000, 21).iva.toNumber()).toBe(210);
+    expect(ivaDe(1000, 10.5).total.toNumber()).toBe(1105);
+    expect(ivaDe(333.33, 27).iva.toNumber()).toBe(90);
+    expect(ALICUOTAS_IVA).toContain(2.5);
   });
 });

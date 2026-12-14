@@ -118,3 +118,48 @@ describe('ventas y cobranzas', () => {
     expect(t.body.avisos.join(' ')).toContain('no está asignada');
   });
 });
+
+describe('armar el plan de facturación desde la app', () => {
+  let soc: string;
+  let clienteId: string;
+  let servicioId: string;
+  const conSoc = (r: { set: (k: string, v: string) => unknown }) => r.set('X-Sociedad', soc) as Promise<{ status: number; body: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  beforeAll(async () => {
+    soc = (await a.get('/api/sociedades')).body.find((x: { pais: string }) => x.pais === 'AR').id;
+  });
+
+  it('crea cliente, servicio y una cuota por mes con el IVA de la alícuota elegida', async () => {
+    const r = await conSoc(a.post('/api/ventas/contratos', { clienteNuevo: { nombre: 'Cliente Armado', identificacionFiscal: '30-71111111-1' }, descripcion: 'Soporte mensual', neto: 1000, alicuotaIva: 21, desde: '2027-01', hasta: '2027-06' }));
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ cuotas: 6, total: '7260.00' });
+    ({ clienteId, servicioId } = r.body);
+    const t = (await conSoc(a.get('/api/ventas/tablero'))).body.cuotas.filter((c: { servicioId: string }) => c.servicioId === servicioId);
+    expect(t).toHaveLength(6);
+    expect(t[0]).toMatchObject({ periodo: '2027-01-01', neto: '1000.00', iva: '210.00', total: '1210.00', moneda: 'USD' });
+  });
+
+  it('suma cuotas trimestrales a un servicio existente y no duplica el servicio por nombre', async () => {
+    const r = await conSoc(a.post('/api/ventas/contratos', { clienteId, servicioId, neto: 500, alicuotaIva: 10.5, desde: '2027-07', hasta: '2027-12', cadaMeses: 3 }));
+    expect(r.body).toMatchObject({ cuotas: 2, total: '1105.00' });
+    const dup = await conSoc(a.post('/api/ventas/contratos', { clienteId, descripcion: 'soporte MENSUAL', neto: 1, desde: '2027-01', hasta: '2027-01' }));
+    expect(dup.status).toBe(400);
+    expect(dup.body.mensaje).toMatch(/ya tiene un servicio/);
+  });
+
+  it('valida alícuota, fechas y que se elija cliente', async () => {
+    expect((await conSoc(a.post('/api/ventas/contratos', { clienteId, servicioId, neto: 1, alicuotaIva: 19, desde: '2027-01', hasta: '2027-01' }))).status).toBe(400);
+    const r = await conSoc(a.post('/api/ventas/contratos', { clienteId, servicioId, neto: 1, desde: '2027-05', hasta: '2027-01' }));
+    expect(r.body.mensaje).toMatch(/anterior/);
+    expect((await conSoc(a.post('/api/ventas/contratos', { servicioId, neto: 1, desde: '2027-01', hasta: '2027-01' }))).status).toBe(400);
+  });
+
+  it('mueve una cuota de mes y la borra, salvo que tenga facturas', async () => {
+    const cuotasSv = () => conSoc(a.get('/api/ventas/tablero')).then((r) => r.body.cuotas.filter((c: { servicioId: string }) => c.servicioId === servicioId));
+    const [primera] = await cuotasSv();
+    expect((await a.patch(`/api/ventas/cuotas/${primera.id}`, { periodo: '2026-12-01' })).status).toBe(200);
+    expect((await cuotasSv()).some((c: { periodo: string }) => c.periodo === '2026-12-01')).toBe(true);
+    expect((await a.delete(`/api/ventas/cuotas/${primera.id}`)).status).toBe(200);
+    expect((await cuotasSv()).find((c: { id: string }) => c.id === primera.id)).toBeUndefined();
+  });
+});

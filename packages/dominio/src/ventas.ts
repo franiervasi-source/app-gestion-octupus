@@ -186,3 +186,29 @@ export function sumarDias(fecha: string, dias: number): string {
 }
 
 const suma = (vs: Decimal.Value[]) => vs.reduce<Decimal>((a, v) => a.plus(v), new Decimal(0));
+
+/** Alícuotas de IVA vigentes en Argentina (en %). */
+export const ALICUOTAS_IVA = [0, 2.5, 5, 10.5, 21, 27] as const;
+
+/**
+ * Meses en que se factura un contrato, de `desde` a `hasta` (AAAA-MM, inclusive), cada `cadaMeses`
+ * (1 mensual, 2 bimestral, 3 trimestral, 6 semestral, 12 anual). Devuelve el primer día de cada mes.
+ */
+export function periodosDeContrato(desde: string, hasta: string, cadaMeses = 1): string[] {
+  if (!/^\d{4}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}$/.test(hasta)) throw new Error('Los meses van como AAAA-MM');
+  if (!Number.isInteger(cadaMeses) || cadaMeses < 1) throw new Error('La frecuencia tiene que ser de al menos un mes');
+  const aIndice = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+  const ini = aIndice(desde);
+  const fin = aIndice(hasta);
+  if (fin < ini) throw new Error('El mes de fin es anterior al de inicio');
+  if (fin - ini > 120) throw new Error('Un contrato puede durar como máximo 10 años');
+  const r: string[] = [];
+  for (let i = ini; i <= fin; i += cadaMeses) r.push(`${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`);
+  return r;
+}
+
+/** IVA y total de un neto con una alícuota (redondeado a centavos). */
+export function ivaDe(neto: Decimal.Value, alicuota: number): { iva: Decimal; total: Decimal } {
+  const iva = new Decimal(neto).mul(alicuota).div(100).toDecimalPlaces(2);
+  return { iva, total: new Decimal(neto).plus(iva) };
+}

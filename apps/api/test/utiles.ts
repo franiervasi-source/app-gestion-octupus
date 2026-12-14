@@ -37,6 +37,7 @@ export function agente(app: INestApplication) {
     get: (url: string) => a.get(url),
     post: (url: string, body?: object) => a.post(url).set('X-Octupus', '1').send(body ?? {}),
     patch: (url: string, body?: object) => a.patch(url).set('X-Octupus', '1').send(body ?? {}),
+    delete: (url: string) => a.delete(url).set('X-Octupus', '1'),
     put: (url: string, body?: object) => a.put(url).set('X-Octupus', '1').send(body ?? {}),
   };
 }
