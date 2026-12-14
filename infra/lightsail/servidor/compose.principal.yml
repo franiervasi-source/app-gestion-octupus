@@ -31,6 +31,8 @@ services:
       SES_REGION: us-east-1
       MAIL_FROM: ${MAIL_FROM}
       AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+      # Sin esto, si no puede leer el archivo usa el rol interno de Lightsail, que no puede mandar mails
+      AWS_EC2_METADATA_DISABLED: "true"
     volumes: ["./aws:/aws:ro"]
     depends_on: { db: { condition: service_healthy } }
     restart: always
