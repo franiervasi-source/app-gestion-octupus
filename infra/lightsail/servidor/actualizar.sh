@@ -44,7 +44,7 @@ ENV
 
 # La app manda los códigos de ingreso con SES usando las credenciales temporales del servidor, que el agente
 # de Systems Manager renueva en /root/.aws/credentials. Se copian para el usuario de la app (node, 1000) cada 10 minutos.
-mkdir -p aws && install -o 1000 -g 1000 -m 600 /root/.aws/credentials aws/credentials
+install -d -o 1000 -g 1000 -m 755 aws && install -o 1000 -g 1000 -m 600 /root/.aws/credentials aws/credentials
 printf '%s\n' '*/10 * * * * root install -o 1000 -g 1000 -m 600 /root/.aws/credentials /opt/octupus/aws/credentials' > /etc/cron.d/octupus-credenciales
 
 # Certificado propio para cifrar la replicación entre los dos servidores
