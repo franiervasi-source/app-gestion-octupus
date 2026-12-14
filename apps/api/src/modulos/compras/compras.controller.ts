@@ -1,13 +1,13 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { mapearProveedorApplysys, unificarPorCuit } from '@octupus/dominio';
+import { errorDeLinea, mapearProveedorApplysys, totalesFactura, unificarPorCuit } from '@octupus/dominio';
 import Decimal from 'decimal.js';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, tienePermiso, Usuario, type UsuarioSesion } from '../../comun/decoradores';
 import { ValidarZod } from '../../comun/zod.pipe';
-import { cuentas, cuentasTesoreria, facturasCompra, pagos, pagosAplicaciones, proveedores, regimenesGanancias, sociedades } from '../../db/esquema';
+import { cuentas, cuentasTesoreria, facturasCompra, facturasCompraLineas, facturasCompraPercepciones, pagos, pagosAplicaciones, proveedores, regimenesGanancias, sociedades } from '../../db/esquema';
 import { ComprasService } from './compras.service';
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
@@ -40,16 +40,40 @@ const esquemaFactura = z
     vencimiento: fecha.optional().nullable(),
     moneda: z.string().length(3).default('ARS'),
     tipoCambio: z.coerce.number().positive().default(1),
-    neto: importe.nonnegative(),
+    fechaDdjj: fecha.optional().nullable(),
+    // Formato viejo (una sola cuenta): lo siguen usando las importaciones. Con líneas, estos totales se recalculan.
+    neto: importe.nonnegative().default(0),
     iva: importe.nonnegative().default(0),
     percepcionIva: importe.nonnegative().default(0),
     percepcionIibb: importe.nonnegative().default(0),
     noGravado: importe.nonnegative().default(0),
     cuentaGastoId: z.string().uuid().optional().nullable(),
+    lineas: z
+      .array(
+        z.object({
+          cuentaId: z.string().uuid(),
+          tipoIva: z.enum(['gravado', 'exento', 'no_gravado']).default('gravado'),
+          alicuota: z.coerce.number().default(0),
+          importe: importe,
+          iva: importe.nonnegative().default(0),
+          departamento: texto,
+          comentario: texto,
+        }),
+      )
+      .max(100)
+      .optional(),
+    percepciones: z
+      .array(z.object({ tipo: z.enum(['iva', 'iibb']), jurisdiccion: texto, importe: importe.positive() }))
+      .max(30)
+      .optional(),
     detalle: texto,
     aplicaA: z.string().uuid().optional().nullable(),
   })
-  .refine((f) => f.tipo === 'FC' || !!f.aplicaA, { message: 'Una nota de crédito o débito indica a qué factura ajusta', path: ['aplicaA'] });
+  .refine((f) => f.tipo === 'FC' || !!f.aplicaA, { message: 'Una nota de crédito o débito indica a qué factura ajusta', path: ['aplicaA'] })
+  .refine((f) => !!f.lineas?.length || new Decimal(f.neto).plus(f.noGravado).gt(0), { message: 'Cargá al menos una línea con su importe', path: ['lineas'] })
+  .refine((f) => (f.percepciones ?? []).every((p) => p.tipo !== 'iibb' || !!p.jurisdiccion), { message: 'Cada percepción de IIBB lleva su provincia', path: ['percepciones'] });
+/** El encabezado de la factura, sin las líneas ni las percepciones (van a sus tablas). */
+const sinListas = <T extends { lineas?: unknown; percepciones?: unknown }>({ lineas: _l, percepciones: _p, ...resto }: T) => resto;
 const esquemaPago = z.object({
   proveedorId: z.string().uuid(),
   numero: texto,
@@ -160,9 +184,20 @@ export class ComprasController {
     const [p] = await this.dbs.db.select().from(proveedores).where(eq(proveedores.id, b.proveedorId));
     if (!p || p.sociedadId !== s) throw new BadRequestException('El proveedor no es de esta sociedad');
     await this.cuentaGastoValida(s, b.cuentaGastoId);
+    const lineas = b.lineas ?? [];
+    const percepciones = b.percepciones ?? [];
+    for (const [i, l] of lineas.entries()) {
+      const error = errorDeLinea({ ...l, alicuota: l.tipoIva === 'gravado' ? l.alicuota : 0 });
+      if (error) throw new BadRequestException(`Línea ${i + 1}: ${error}`);
+      await this.cuentaGastoValida(s, l.cuentaId);
+    }
     const [soc_] = await this.dbs.db.select().from(sociedades).where(eq(sociedades.id, s));
     const tc = b.moneda === soc_.monedaFuncional ? 1 : b.tipoCambio;
     if (b.moneda !== soc_.monedaFuncional && tc === 1) throw new BadRequestException(`Falta el tipo de cambio ${b.moneda}/${soc_.monedaFuncional}`);
+    if (lineas.length) {
+      const t = totalesFactura(lineas.map((l) => ({ ...l, alicuota: l.tipoIva === 'gravado' ? l.alicuota : 0 })), percepciones);
+      Object.assign(b, { neto: t.neto.toNumber(), noGravado: t.noGravado.toNumber(), iva: t.iva.toNumber(), percepcionIva: t.percepcionIva.toNumber(), percepcionIibb: t.percepcionIibb.toNumber() });
+    }
     const total = new Decimal(b.neto).plus(b.iva).plus(b.percepcionIva).plus(b.percepcionIibb).plus(b.noGravado);
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
       const [rep] = await tx.select().from(facturasCompra).where(and(eq(facturasCompra.proveedorId, b.proveedorId), eq(facturasCompra.tipo, b.tipo), eq(facturasCompra.numero, b.numero)));
@@ -174,7 +209,7 @@ export class ComprasController {
       const [f] = await tx
         .insert(facturasCompra)
         .values({
-          ...b,
+          ...sinListas(b),
           sociedadId: s,
           vencimiento: b.vencimiento ?? (b.tipo === 'NC' ? null : this.compras.vencimiento(b.fecha, p.plazoPagoDias)),
           tipoCambio: String(tc),
@@ -185,12 +220,33 @@ export class ComprasController {
           noGravado: s2(b.noGravado),
           total: total.toFixed(2),
           totalLocal: total.times(tc).toFixed(2),
-          cuentaGastoId: b.cuentaGastoId ?? p.cuentaGastoId,
+          cuentaGastoId: b.cuentaGastoId ?? lineas[0]?.cuentaId ?? p.cuentaGastoId,
         })
         .returning();
+      if (lineas.length)
+        await tx.insert(facturasCompraLineas).values(
+          lineas.map((l, i) => ({ facturaId: f.id, orden: i + 1, cuentaId: l.cuentaId, tipoIva: l.tipoIva, alicuota: String(l.tipoIva === 'gravado' ? l.alicuota : 0), importe: s2(l.importe), iva: s2(l.iva), departamento: l.departamento ?? null, comentario: l.comentario ?? null })),
+        );
+      if (percepciones.length) await tx.insert(facturasCompraPercepciones).values(percepciones.map((x) => ({ facturaId: f.id, tipo: x.tipo, jurisdiccion: x.jurisdiccion ?? null, importe: s2(x.importe) })));
       await this.compras.contabilizarFactura(tx, f.id);
       return f;
     });
+  }
+
+  @Get('facturas/:id')
+  @RequierePermiso('compras:ver')
+  async factura(@Usuario() u: UsuarioSesion, @SociedadElegida() soc: string | undefined, @Param('id', ParseUUIDPipe) id: string) {
+    const s = this.sociedad(u, soc, 'compras:ver');
+    const [f] = await this.dbs.db.select().from(facturasCompra).where(eq(facturasCompra.id, id));
+    if (!f || f.sociedadId !== s) throw new NotFoundException('Factura inexistente');
+    const lineas = await this.dbs.db
+      .select({ l: facturasCompraLineas, cuenta: cuentas.nombre, codigo: cuentas.codigo })
+      .from(facturasCompraLineas)
+      .innerJoin(cuentas, eq(cuentas.id, facturasCompraLineas.cuentaId))
+      .where(eq(facturasCompraLineas.facturaId, id))
+      .orderBy(asc(facturasCompraLineas.orden));
+    const percepciones = await this.dbs.db.select().from(facturasCompraPercepciones).where(eq(facturasCompraPercepciones.facturaId, id));
+    return { ...f, lineas: lineas.map((x) => ({ ...x.l, cuenta: x.cuenta, codigo: x.codigo })), percepciones };
   }
 
   @Post('facturas/:id/anular')

@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import { gastoPorCuenta } from './facturas-compra';
 
 /**
  * Contabilidad por partida doble. Los asientos de ventas y cobros se arman solos
@@ -134,14 +135,20 @@ export function sumasYSaldos(lineas: { cuentaId: string; debe: Decimal.Value; ha
  * Asiento de una factura recibida: Gasto (neto + no gravado) + IVA crédito + percepciones (D) a Proveedores (H).
  * Una nota de crédito recibida es el inverso.
  */
-export function asientoDeFacturaCompra(f: { tipo: 'FC' | 'NC' | 'ND'; tipoCambio: Decimal.Value; iva: Decimal.Value; percepcionIva: Decimal.Value; percepcionIibb: Decimal.Value; totalLocal: Decimal.Value; numero: string; proveedor: string; cuentaGastoId: string }, m: Pick<MapaCuentas, 'proveedores' | 'iva_credito' | 'percepcion_iva' | 'percepcion_iibb'>): LineaAsiento[] {
+export function asientoDeFacturaCompra(
+  f: { tipo: 'FC' | 'NC' | 'ND'; tipoCambio: Decimal.Value; iva: Decimal.Value; percepcionIva: Decimal.Value; percepcionIibb: Decimal.Value; totalLocal: Decimal.Value; numero: string; proveedor: string; cuentaGastoId: string; lineas?: { cuentaId: string; importe: Decimal.Value }[] },
+  m: Pick<MapaCuentas, 'proveedores' | 'iva_credito' | 'percepcion_iva' | 'percepcion_iibb'>,
+): LineaAsiento[] {
   const det = `${f.tipo} ${f.numero} ${f.proveedor}`;
   const total = new Decimal(f.totalLocal);
   const iva = local(f.iva, f.tipoCambio);
   const pIva = local(f.percepcionIva, f.tipoCambio);
   const pIibb = local(f.percepcionIibb, f.tipoCambio);
   const gasto = total.minus(iva).minus(pIva).minus(pIibb);
-  const lineas: LineaAsiento[] = [{ cuentaId: f.cuentaGastoId, debe: gasto.toFixed(2), haber: '0', detalle: det }];
+  // Con líneas, el gasto va a la cuenta de cada una; sin líneas (facturas viejas), a la cuenta de gasto de la factura
+  const lineas: LineaAsiento[] = f.lineas?.length
+    ? gastoPorCuenta(f.lineas, gasto).map((g) => ({ cuentaId: g.cuentaId, debe: g.importe.toFixed(2), haber: '0', detalle: det }))
+    : [{ cuentaId: f.cuentaGastoId, debe: gasto.toFixed(2), haber: '0', detalle: det }];
   if (iva.gt(0)) lineas.push({ cuentaId: m.iva_credito, debe: iva.toFixed(2), haber: '0', detalle: det });
   if (pIva.gt(0)) lineas.push({ cuentaId: m.percepcion_iva, debe: pIva.toFixed(2), haber: '0', detalle: det });
   if (pIibb.gt(0)) lineas.push({ cuentaId: m.percepcion_iibb, debe: pIibb.toFixed(2), haber: '0', detalle: det });

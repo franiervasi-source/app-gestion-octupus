@@ -3,7 +3,12 @@
 Siempre sobre la sociedad elegida arriba a la derecha.
 
 - **Proveedores**: datos fiscales, plazo de pago, cuenta de gasto que se propone en sus facturas y si se le retiene Ganancias.
-- **Facturas recibidas**: *Cargar factura* pide proveedor, número, fecha, neto, IVA (propone 21 %), percepciones y no gravado. El vencimiento, si se deja vacío, es la fecha más el plazo del proveedor. Arriba se ve cuánto hay a pagar y cuánto está vencido. Se contabilizan solas.
+- **Facturas recibidas**: *Cargar factura* abre *Agregar factura de compras*, con la misma lógica que APPLYSYS:
+  - **Encabezado**: proveedor, comprobante (Factura A, B o C; factura en dólares; Factura E; notas de crédito A, B o C; nota de débito A), prefijo y número (se completan con ceros), fecha, **fecha DDJJ** (el período del libro IVA en que se declara; si queda vacía, vale la fecha de la factura), vencimiento (vacío: la fecha más el plazo del proveedor) y cotización si es en dólares. Una nota de crédito o débito pide a qué factura ajusta.
+  - **Cuentas**: una línea por cuenta contable, con tasa de IVA (21 %, 10,5 %, 27 %, 5 %, 2,5 %, 0 %, exento o no gravado), importe, importe IVA, departamento y comentario. Si cargás el importe, el IVA sale solo; si cargás el IVA, sale el importe. La primera línea propone la cuenta del proveedor y cada línea nueva copia la cuenta y la tasa de la anterior. En las facturas B, C y E la línea entra como no gravada.
+  - **Percepciones**: IIBB con su provincia, o IVA.
+  - Abajo se ven neto gravado, no gravado, IVA, percepciones y total. *Grabar* la contabiliza: cada cuenta de las líneas al debe, IVA crédito fiscal y percepciones, contra Proveedores.
+  - Al abrir una factura se ven sus líneas y percepciones. Arriba de la lista se ve cuánto hay a pagar y cuánto está vencido. Las facturas cargadas antes de este cambio quedaron con una línea con su cuenta de gasto.
 - **Pagos**: lo transferido, desde qué cuenta, las retenciones que practicamos y qué facturas cancela (*Elegir todas* propone el saldo de cada una). Se contabiliza: Proveedores contra el banco y Retenciones a depositar.
 - **Cuenta corriente**: lo que le debemos a cada proveedor, movimiento por movimiento.
 - **IVA compras** y **Retenciones practicadas**: por período, descargables para el contador.

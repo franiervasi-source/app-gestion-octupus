@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { asientoDeFacturaCompra, asientoDePago, baseSinIva, calcularRetencionGanancias, CLAVES_COMPRAS, facturasConSaldo, sumarDias } from '@octupus/dominio';
 import Decimal from 'decimal.js';
-import { and, asc, desc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
-import { asientos, cuentasTesoreria, escalasGanancias, facturasCompra, pagos, pagosAplicaciones, proveedores, regimenesGanancias } from '../../db/esquema';
+import { asientos, cuentasTesoreria, escalasGanancias, facturasCompra, facturasCompraLineas, pagos, pagosAplicaciones, proveedores, regimenesGanancias } from '../../db/esquema';
 import { ContabilidadService, hoyAr } from '../contabilidad/contabilidad.service';
 
 /** Compras: facturas recibidas, pagos con retenciones practicadas, saldos con proveedores y libros. */
@@ -76,7 +76,7 @@ export class ComprasService {
       descripcion: `${{ FC: 'Factura', NC: 'Nota de crédito', ND: 'Nota de débito' }[x.f.tipo as 'FC']} ${x.f.letra ?? ''} ${x.f.numero} de ${x.proveedor}`.replace(/\s+/g, ' '),
       origen: 'factura_compra',
       origenId: x.f.id,
-      lineas: asientoDeFacturaCompra({ ...x.f, tipo: x.f.tipo as 'FC', proveedor: x.proveedor, cuentaGastoId }, m),
+      lineas: asientoDeFacturaCompra({ ...x.f, tipo: x.f.tipo as 'FC', proveedor: x.proveedor, cuentaGastoId, lineas: await tx.select({ cuentaId: facturasCompraLineas.cuentaId, importe: facturasCompraLineas.importe }).from(facturasCompraLineas).where(eq(facturasCompraLineas.facturaId, x.f.id)) }, m),
     });
   }
 
@@ -156,7 +156,7 @@ export class ComprasService {
       .select({ f: facturasCompra, proveedor: proveedores.razonSocial, nombre: proveedores.nombre, cuit: proveedores.identificacionFiscal })
       .from(facturasCompra)
       .innerJoin(proveedores, eq(proveedores.id, facturasCompra.proveedorId))
-      .where(and(eq(facturasCompra.sociedadId, sociedadId), eq(facturasCompra.anulado, false), gte(facturasCompra.fecha, desde), lte(facturasCompra.fecha, hasta)))
+      .where(and(eq(facturasCompra.sociedadId, sociedadId), eq(facturasCompra.anulado, false), gte(sql`coalesce(${facturasCompra.fechaDdjj}, ${facturasCompra.fecha})`, desde), lte(sql`coalesce(${facturasCompra.fechaDdjj}, ${facturasCompra.fecha})`, hasta)))
       .orderBy(asc(facturasCompra.fecha));
     return filas.map(({ f, proveedor, nombre, cuit }) => {
       const s = f.tipo === 'NC' ? -1 : 1;
