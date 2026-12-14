@@ -1,8 +1,8 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { totalCancelado } from '@octupus/dominio';
+import { ALICUOTAS_IVA, ivaDe, periodosDeContrato, totalCancelado } from '@octupus/dominio';
 import Decimal from 'decimal.js';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, Usuario, type UsuarioSesion, tienePermiso } from '../../comun/decoradores';
@@ -29,6 +29,23 @@ const esquemaCliente = z.object({
 });
 const esquemaServicio = z.object({ clienteId: z.string().uuid(), descripcion: z.string().trim().min(2), ordenCompra: texto, activo: z.boolean().default(true) });
 const esquemaCuota = z.object({ servicioId: z.string().uuid(), periodo: fecha, moneda: z.string().length(3).default('USD'), neto: importe.nullable(), iva: importe.nullable().default(0), total: importe.nullable(), activo: z.boolean().default(true) });
+const mes = z.string().regex(/^\d{4}-\d{2}$/, 'Mes AAAA-MM');
+const esquemaContrato = z
+  .object({
+    clienteId: z.string().uuid().optional(),
+    clienteNuevo: z.object({ nombre: z.string().trim().min(2), identificacionFiscal: texto, condicionIva: texto }).optional(),
+    servicioId: z.string().uuid().optional(),
+    descripcion: z.string().trim().min(2).optional(),
+    ordenCompra: texto,
+    moneda: z.string().length(3).default('USD'),
+    neto: z.coerce.number().positive('El monto tiene que ser mayor a cero'),
+    alicuotaIva: z.coerce.number().refine((v) => (ALICUOTAS_IVA as readonly number[]).includes(v), 'Alícuota de IVA inválida').default(21),
+    desde: mes,
+    hasta: mes,
+    cadaMeses: z.coerce.number().int().refine((v) => [1, 2, 3, 4, 6, 12].includes(v), 'Frecuencia inválida').default(1),
+  })
+  .refine((v) => Boolean(v.clienteId) !== Boolean(v.clienteNuevo), 'Elegí un cliente o cargá uno nuevo')
+  .refine((v) => Boolean(v.servicioId) || Boolean(v.descripcion), 'Elegí un servicio o escribí su descripción');
 const esquemaComprobante = z
   .object({
     clienteId: z.string().uuid(),
@@ -166,6 +183,61 @@ export class VentasController {
       tx.update(cuotas).set({ ...b, periodo: b.periodo ? `${b.periodo.slice(0, 7)}-01` : undefined, neto: num(b.neto), iva: num(b.iva), total: num(b.total) }).where(eq(cuotas.id, id)).returning(),
     );
     return r;
+  }
+
+  /**
+   * Arma un contrato desde la app: crea el cliente y el servicio si hacen falta, y una cuota por cada mes
+   * que corresponda según la frecuencia. Reemplaza al Excel del Gantt para lo nuevo.
+   */
+  @Post('contratos')
+  @RequierePermiso('ventas:editar')
+  async crearContrato(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(esquemaContrato)) b: z.infer<typeof esquemaContrato>) {
+    let periodos: string[];
+    try {
+      periodos = periodosDeContrato(b.desde, b.hasta, b.cadaMeses);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+    let sociedadId: string;
+    if (b.clienteId) sociedadId = (await this.exigirEnSociedadDelCliente(u, b.clienteId, 'ventas:editar')).sociedadId;
+    else {
+      if (!soc) throw new BadRequestException('Elegí la sociedad arriba a la derecha para dar de alta el cliente');
+      if (!tienePermiso(u, 'ventas:editar', soc)) throw new BadRequestException('No tenés permiso en esa sociedad');
+      sociedadId = soc;
+    }
+    const { iva, total } = ivaDe(b.neto, b.alicuotaIva);
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
+      let clienteId = b.clienteId;
+      if (!clienteId) {
+        const [c] = await tx.insert(clientes).values({ sociedadId, nombre: b.clienteNuevo!.nombre, identificacionFiscal: b.clienteNuevo!.identificacionFiscal ?? null, condicionIva: b.clienteNuevo!.condicionIva ?? null, monedaFacturacion: b.moneda }).returning();
+        clienteId = c.id;
+      }
+      let servicioId = b.servicioId;
+      if (servicioId) {
+        const [sv] = await tx.select().from(servicios).where(eq(servicios.id, servicioId));
+        if (!sv || sv.clienteId !== clienteId) throw new BadRequestException('El servicio no es de ese cliente');
+      } else {
+        const [ya] = await tx.select().from(servicios).where(and(eq(servicios.clienteId, clienteId), sql`lower(${servicios.descripcion}) = lower(${b.descripcion!})`));
+        if (ya) throw new BadRequestException(`El cliente ya tiene un servicio "${ya.descripcion}": elegilo en la lista para sumarle cuotas`);
+        const [sv] = await tx.insert(servicios).values({ clienteId, descripcion: b.descripcion!, ordenCompra: b.ordenCompra ?? null }).returning();
+        servicioId = sv.id;
+      }
+      await tx.insert(cuotas).values(periodos.map((periodo) => ({ servicioId: servicioId!, periodo, moneda: b.moneda, neto: s(b.neto), iva: iva.toFixed(2), total: total.toFixed(2) })));
+      return { clienteId, servicioId, cuotas: periodos.length, total: total.mul(periodos.length).toFixed(2) };
+    });
+  }
+
+  /** Saca una cuota del plan (queda registrada en la auditoría). No se puede si tiene facturas asignadas. */
+  @Delete('cuotas/:id')
+  @RequierePermiso('ventas:editar')
+  async borrarCuota(@Usuario() u: UsuarioSesion, @Ip() ip: string, @Param('id', ParseUUIDPipe) id: string) {
+    const [q] = await this.dbs.db.select({ clienteId: servicios.clienteId }).from(cuotas).innerJoin(servicios, eq(servicios.id, cuotas.servicioId)).where(eq(cuotas.id, id));
+    if (!q) throw new NotFoundException('Cuota inexistente');
+    await this.exigirEnSociedadDelCliente(u, q.clienteId, 'ventas:editar');
+    const asignadas = await this.dbs.db.select().from(cuotasComprobantes).where(eq(cuotasComprobantes.cuotaId, id));
+    if (asignadas.length) throw new BadRequestException('La cuota tiene facturas asignadas: quitalas antes de borrarla');
+    await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(cuotas).set({ activo: false }).where(eq(cuotas.id, id)));
+    return { ok: true };
   }
 
   /** Reemplaza las facturas asignadas a una cuota (lo que en el Tablero eran los "ajustes"). */

@@ -6,6 +6,7 @@ import { moneda, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
 import { type Comprobante, type CuotaTablero, ESTADO_CUOTA, ESTADO_FACTURA, type EstadoCuota, etiquetaMes, type FilaGantt, leerGantt, ORDEN_CUOTA, type Tablero } from '../../lib/ventas';
 import { FormComprobante } from './FormComprobante';
+import { FormContrato } from './FormContrato';
 
 const sumarMeses = (periodo: string, n: number) => {
   const d = new Date(`${periodo.slice(0, 7)}-01T12:00:00Z`);
@@ -22,6 +23,7 @@ export function PlanFacturacion() {
   const [ventana, setVentana] = useState(0); // desplazamiento en meses
   const [cuota, setCuota] = useState<CuotaTablero | null>(null);
   const [importar, setImportar] = useState(false);
+  const [contrato, setContrato] = useState<{ clienteId?: string; servicioId?: string } | null>(null);
   const editable = puede('ventas:editar');
   const refrescar = () => qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('ventas') });
 
@@ -63,7 +65,14 @@ export function PlanFacturacion() {
       <Encabezado
         titulo="Plan de facturación"
         descripcion="Lo que hay que facturar a cada cliente mes a mes, y en qué quedó: facturado, cobrado o vencido. Tocá una celda para ver o asignar sus facturas."
-        acciones={editable && <Boton variante="secundario" onClick={() => setImportar(true)}>Importar Gantt</Boton>}
+        acciones={
+          editable && (
+            <div className="flex gap-2">
+              <Boton onClick={() => setContrato({})}>Nuevo contrato</Boton>
+              <Boton variante="secundario" onClick={() => setImportar(true)}>Importar Gantt</Boton>
+            </div>
+          )
+        }
       />
       {t.isError && <Aviso tipo="error">{mensajeDeError(t.error)}</Aviso>}
 
@@ -173,7 +182,10 @@ export function PlanFacturacion() {
       <p className="mt-2 text-xs text-texto-suave">Importes de las cuotas en la moneda del plan (USD), IVA incluido.</p>
 
       <Dialogo abierto={!!cuota} titulo={cuota ? `${cuota.cliente} · ${etiquetaMes(cuota.periodo)}` : ''} alCerrar={() => setCuota(null)} ancho="max-w-2xl">
-        {cuota && <DetalleCuota cuota={cuota} editable={editable} alCambiar={() => { refrescar(); setCuota(null); }} />}
+        {cuota && <DetalleCuota cuota={cuota} editable={editable} alCambiar={() => { refrescar(); setCuota(null); }} alSumarCuotas={() => { setContrato({ clienteId: cuota.clienteId, servicioId: cuota.servicioId }); setCuota(null); }} />}
+      </Dialogo>
+      <Dialogo abierto={contrato !== null} titulo={contrato?.servicioId ? 'Sumar cuotas al servicio' : 'Nuevo contrato'} alCerrar={() => setContrato(null)} ancho="max-w-2xl">
+        {contrato && <FormContrato inicial={contrato} alListo={() => { refrescar(); setContrato(null); }} />}
       </Dialogo>
       <Dialogo abierto={importar} titulo="Importar el Gantt de contratos" alCerrar={() => setImportar(false)} ancho="max-w-xl">
         <ImportarGantt alListo={() => { refrescar(); }} />
@@ -182,14 +194,17 @@ export function PlanFacturacion() {
   );
 }
 
-function DetalleCuota({ cuota, editable, alCambiar }: { cuota: CuotaTablero; editable: boolean; alCambiar: () => void }) {
+function DetalleCuota({ cuota, editable, alCambiar, alSumarCuotas }: { cuota: CuotaTablero; editable: boolean; alCambiar: () => void; alSumarCuotas: () => void }) {
   const comps = useQuery({ queryKey: ['ventas-comprobantes'], queryFn: () => api<Comprobante[]>('/ventas/comprobantes') });
-  const [modo, setModo] = useState<'ver' | 'factura' | 'monto'>('ver');
+  const [modo, setModo] = useState<'ver' | 'factura' | 'monto' | 'mes' | 'borrar'>('ver');
+  const [nuevoMes, setNuevoMes] = useState(cuota.periodo.slice(0, 7));
   const [elegida, setElegida] = useState('');
   const [monto, setMonto] = useState({ neto: cuota.neto ?? '', iva: cuota.iva ?? '' });
   const asignadas = cuota.facturas.map((f) => f.id);
   const libres = (comps.data ?? []).filter((c) => c.clienteId === cuota.clienteId && c.tipo === 'FC' && !c.anulado && !asignadas.includes(c.id));
   const asignar = useMutation({ mutationFn: (ids: string[]) => api(`/ventas/cuotas/${cuota.id}/comprobantes`, { metodo: 'PUT', cuerpo: { comprobantes: ids } }), onSuccess: alCambiar });
+  const moverMes = useMutation({ mutationFn: () => api(`/ventas/cuotas/${cuota.id}`, { metodo: 'PATCH', cuerpo: { periodo: `${nuevoMes}-01` } }), onSuccess: alCambiar });
+  const borrar = useMutation({ mutationFn: () => api(`/ventas/cuotas/${cuota.id}`, { metodo: 'DELETE' }), onSuccess: alCambiar });
   const editarMonto = useMutation({ mutationFn: () => api(`/ventas/cuotas/${cuota.id}`, { metodo: 'PATCH', cuerpo: { neto: Number(monto.neto), iva: Number(monto.iva || 0), total: Number(monto.neto) + Number(monto.iva || 0) } }), onSuccess: alCambiar });
 
   if (modo === 'factura') return <FormComprobante inicial={{ clienteId: cuota.clienteId, cuotas: [cuota.id], neto: cuota.neto ?? '', iva: cuota.iva ?? '', moneda: cuota.moneda, detalle: cuota.servicio }} alListo={alCambiar} />;
@@ -236,7 +251,20 @@ function DetalleCuota({ cuota, editable, alCambiar }: { cuota: CuotaTablero; edi
               <Boton disabled={!elegida} ocupado={asignar.isPending} onClick={() => asignar.mutate([...asignadas, elegida])}>Asignar</Boton>
             </div>
           )}
-          {modo === 'monto' ? (
+          {(moverMes.isError || borrar.isError) && <Aviso tipo="error">{mensajeDeError(moverMes.error ?? borrar.error)}</Aviso>}
+          {modo === 'mes' ? (
+            <form onSubmit={(e) => { e.preventDefault(); moverMes.mutate(); }} className="flex items-end gap-2">
+              <Campo etiqueta="Pasar la cuota al mes"><Entrada type="month" value={nuevoMes} onChange={(e) => setNuevoMes(e.target.value)} required /></Campo>
+              <Boton type="submit" ocupado={moverMes.isPending}>Mover</Boton>
+              <Boton type="button" variante="texto" onClick={() => setModo('ver')}>Cancelar</Boton>
+            </form>
+          ) : modo === 'borrar' ? (
+            <div className="flex flex-wrap items-center gap-2 rounded border border-negativo/40 bg-negativo/5 p-3 text-sm">
+              <span className="flex-1">¿Sacar esta cuota del plan? Queda registrado en la auditoría.</span>
+              <Boton variante="peligro" ocupado={borrar.isPending} onClick={() => borrar.mutate()}>Sí, borrar la cuota</Boton>
+              <Boton variante="texto" onClick={() => setModo('ver')}>No</Boton>
+            </div>
+          ) : modo === 'monto' ? (
             <form onSubmit={(e) => { e.preventDefault(); editarMonto.mutate(); }} className="flex items-end gap-2">
               <Campo etiqueta="Neto"><Entrada value={monto.neto} onChange={(e) => setMonto({ ...monto, neto: e.target.value })} inputMode="decimal" /></Campo>
               <Campo etiqueta="IVA"><Entrada value={monto.iva} onChange={(e) => setMonto({ ...monto, iva: e.target.value })} inputMode="decimal" /></Campo>
@@ -246,6 +274,9 @@ function DetalleCuota({ cuota, editable, alCambiar }: { cuota: CuotaTablero; edi
             <div className="flex flex-wrap gap-2">
               <Boton onClick={() => setModo('factura')}>Registrar factura</Boton>
               <Boton variante="secundario" onClick={() => setModo('monto')}>Cambiar monto</Boton>
+              <Boton variante="secundario" onClick={() => setModo('mes')}>Cambiar mes</Boton>
+              <Boton variante="secundario" onClick={alSumarCuotas}>Sumar cuotas al servicio</Boton>
+              {cuota.facturas.length === 0 && <Boton variante="texto" onClick={() => setModo('borrar')}>Borrar cuota</Boton>}
             </div>
           )}
         </div>

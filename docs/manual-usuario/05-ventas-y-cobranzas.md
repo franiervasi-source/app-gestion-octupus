@@ -15,7 +15,11 @@ Una fila por cliente y servicio y una columna por mes. Cada celda es una cuota, 
 
 Los recuadros de arriba suman cada estado; tocar uno filtra la grilla. Con ‹ y › se ven otros meses.
 
-**Importar el Gantt**: botón *Importar Gantt* y elegir el Excel. Crea los clientes y servicios nuevos y actualiza los montos. Se puede repetir cada vez que cambie el Excel: no duplica.
+**Nuevo contrato**: el plan se arma desde la app. Elegí el cliente (o *+ Cliente nuevo*), el servicio (o *+ Servicio nuevo*), la moneda, el neto de cada cuota, la alícuota de IVA, el primer y el último mes y la frecuencia (mensual, bimestral, trimestral, cuatrimestral, semestral o anual). Antes de crear, la app muestra cuántas cuotas va a generar y el total del contrato.
+
+**Cambiar una cuota**: tocá la celda. Ahí podés *Cambiar monto*, *Cambiar mes* (mover la cuota a otro mes), *Sumar cuotas al servicio* (por ejemplo, una renovación) o *Borrar cuota* si todavía no tiene facturas. Todo queda en la auditoría.
+
+**Importar el Gantt** (solo para la carga inicial): botón *Importar Gantt* y elegir el Excel. Crea los clientes y servicios nuevos y actualiza los montos. Se puede repetir cada vez que cambie el Excel: no duplica.
 
 **Tocar una celda** muestra sus facturas y permite registrar la factura de esa cuota, asignarle una ya cargada, quitarla o cambiar el monto.
 

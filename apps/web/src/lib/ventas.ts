@@ -150,3 +150,29 @@ export function leerGantt(filas: unknown[][]): FilaGantt[] {
   }
   return out;
 }
+
+/** Alícuotas de IVA vigentes en Argentina (en %). */
+export const ALICUOTAS_IVA = [0, 2.5, 5, 10.5, 21, 27] as const;
+
+export const FRECUENCIAS = [
+  { meses: 1, nombre: 'Mensual' },
+  { meses: 2, nombre: 'Bimestral' },
+  { meses: 3, nombre: 'Trimestral' },
+  { meses: 4, nombre: 'Cuatrimestral' },
+  { meses: 6, nombre: 'Semestral' },
+  { meses: 12, nombre: 'Anual' },
+] as const;
+
+/** Cuántas cuotas tiene un contrato de `desde` a `hasta` (AAAA-MM, inclusive) cada `cadaMeses`. 0 si el rango no sirve. */
+export function cantidadDeCuotas(desde: string, hasta: string, cadaMeses: number): number {
+  if (!/^\d{4}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}$/.test(hasta) || cadaMeses < 1) return 0;
+  const i = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+  const dif = i(hasta) - i(desde);
+  return dif < 0 ? 0 : Math.floor(dif / cadaMeses) + 1;
+}
+
+/** IVA y total de un neto con una alícuota, redondeado a centavos. */
+export function ivaDe(neto: number, alicuota: number): { iva: number; total: number } {
+  const iva = Math.round(neto * alicuota) / 100;
+  return { iva, total: Math.round((neto + iva) * 100) / 100 };
+}
