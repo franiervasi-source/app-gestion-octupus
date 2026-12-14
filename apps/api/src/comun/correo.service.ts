@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { fromIni } from '@aws-sdk/credential-providers';
 import { config } from './config';
 
 export interface Correo {
@@ -32,8 +33,10 @@ export class CorreoService {
       this.log.log(`Correo de prueba para ${correo.para}: ${correo.asunto}`);
       return;
     }
-    // Cliente nuevo en cada envío: así lee las credenciales del servidor recién renovadas
-    await new SESv2Client({ region: c.SES_REGION }).send(
+    // Cliente nuevo en cada envío y sin la memoria del SDK: el servidor renueva sus credenciales
+    // temporales en el archivo y hay que leerlas de nuevo cada vez
+    const credenciales = process.env.AWS_SHARED_CREDENTIALS_FILE ? fromIni({ ignoreCache: true }) : undefined;
+    await new SESv2Client({ region: c.SES_REGION, credentials: credenciales }).send(
       new SendEmailCommand({
         FromEmailAddress: c.MAIL_FROM,
         Destination: { ToAddresses: [correo.para] },
