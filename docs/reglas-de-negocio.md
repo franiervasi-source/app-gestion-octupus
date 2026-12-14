@@ -137,4 +137,4 @@ Ver el documento de propuesta. Las que bloquean módulos:
 ## Caja y cuentas fuera de la app (confirmado 14/12/2026)
 - Caja chica en pesos: $ 390.000 al 14/12/2026 (saldo informado por Juan Ignacio).
 - La cuenta "Exterior" se lleva por fuera de la app por ahora.
-- Caja chica en dólares: la hoja "Caja chica" del EERR muestra U$S 3.200 al 24/11/2026; la cuenta "Caja USD" que creó la importación tiene un solo movimiento en pesos ($ 4.500.000 del 06/07/2026). A confirmar el saldo en dólares.
+- No hay caja chica en dólares: la cuenta "Caja USD" que creó la importación queda en cero al 14/12/2026 y dada de baja (conserva su movimiento histórico del 06/07/2026 para el EERR).
