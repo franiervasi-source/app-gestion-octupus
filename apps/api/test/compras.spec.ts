@@ -115,3 +115,57 @@ describe('pasaje de proveedores desde APPLYSYS', () => {
     expect(ps.find((p) => p.nombre === 'By Hard')).toMatchObject({ regimenGanancias: 94 });
   });
 });
+
+describe('factura de compra con varias líneas, como en APPLYSYS', () => {
+  let prov: string;
+  let gastos: { id: string; codigo: string }[];
+
+  beforeAll(async () => {
+    const cuentas = (await S(a.get('/api/contabilidad/cuentas'))).body as { id: string; codigo: string; imputable: boolean }[];
+    gastos = cuentas.filter((c) => c.imputable && c.codigo.startsWith('5.2')).slice(0, 2);
+    prov = (await S(a.post('/api/compras/proveedores', { nombre: 'Dalia Javier Ricardo', identificacionFiscal: '20-17254663-4', cuentaGastoId: gastos[0].id }))).body.id;
+  });
+
+  const dalia = () => ({
+    proveedorId: prov,
+    tipo: 'FC',
+    letra: 'A',
+    numero: '0002-00004152',
+    fecha: hoy,
+    fechaDdjj: hoy,
+    lineas: [
+      { cuentaId: gastos[0].id, tipoIva: 'gravado', alicuota: 21, importe: 46942.15, iva: 9857.85, comentario: 'Librería' },
+      { cuentaId: gastos[1].id, tipoIva: 'gravado', alicuota: 10.5, importe: 33726.19, iva: 3541.25, departamento: 'Único' },
+    ],
+    percepciones: [{ tipo: 'iibb', jurisdiccion: '902', importe: 1200 }],
+  });
+
+  it('rechaza IVA que no corresponde a la alícuota y percepciones de IIBB sin provincia', async () => {
+    const mal = dalia();
+    mal.lineas[1].iva = 7000;
+    const r = await S(a.post('/api/compras/facturas', mal));
+    expect(r.status).toBe(400);
+    expect(r.body.mensaje).toMatch(/Línea 2: El IVA/);
+    expect((await S(a.post('/api/compras/facturas', { ...dalia(), percepciones: [{ tipo: 'iibb', importe: 10 }] }))).status).toBe(400);
+  });
+
+  it('suma las líneas, guarda el detalle y contabiliza cada cuenta por separado', async () => {
+    const r = await S(a.post('/api/compras/facturas', dalia()));
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ neto: '80668.34', iva: '13399.10', percepcionIibb: '1200.00', total: '95267.44' });
+    const det = await S(a.get(`/api/compras/facturas/${r.body.id}`));
+    expect(det.body.lineas.map((l: { importe: string; alicuota: string }) => [l.importe, Number(l.alicuota)])).toEqual([['46942.15', 21], ['33726.19', 10.5]]);
+    expect(det.body.percepciones[0]).toMatchObject({ tipo: 'iibb', jurisdiccion: '902', importe: '1200.00' });
+    const d = await S(a.get('/api/contabilidad/diario'));
+    const asiento = d.body.at(-1);
+    expect(asiento.origen).toBe('factura_compra');
+    expect(asiento.lineas.map((l: { codigo: string; debe: string }) => [l.codigo, Number(l.debe)])).toEqual([
+      [gastos[0].codigo, 46942.15],
+      [gastos[1].codigo, 33726.19],
+      ['1.1.03.01', 13399.1],
+      ['1.1.03.09', 1200],
+      ['2.1.01.01', 0],
+    ]);
+  });
+});
+

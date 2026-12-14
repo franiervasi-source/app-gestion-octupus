@@ -138,3 +138,10 @@ Ver el documento de propuesta. Las que bloquean módulos:
 - Caja chica en pesos: $ 390.000 al 14/12/2026 (saldo informado por Juan Ignacio).
 - La cuenta "Exterior" se lleva por fuera de la app por ahora.
 - No hay caja chica en dólares: la cuenta "Caja USD" que creó la importación queda en cero al 14/12/2026 y dada de baja (conserva su movimiento histórico del 06/07/2026 para el EERR).
+
+## Facturas de compra (14/12/2026)
+- Se cargan como en APPLYSYS: una línea por cuenta contable con su tasa de IVA; el IVA se calcula del importe o el importe del IVA.
+- El IVA cargado puede diferir hasta $ 1 del calculado (redondeo del proveedor); más que eso se rechaza.
+- Las líneas exentas o no gravadas no llevan IVA. En las facturas B, C y E se proponen como no gravadas.
+- La *fecha DDJJ* define en qué período del libro IVA compras entra la factura.
+- Percepciones: IIBB por provincia (códigos del Convenio Multilateral) e IVA. Las de Ganancias no se cargan por ahora.

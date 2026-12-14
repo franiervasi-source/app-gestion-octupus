@@ -525,10 +525,45 @@ export const facturasCompra = pgTable(
     cuentaGastoId: uuid('cuenta_gasto_id').references(() => cuentas.id),
     detalle: text('detalle'),
     aplicaA: uuid('aplica_a'),
+    /** Período del libro IVA (la "Fecha DDJJ" de APPLYSYS); si no se carga, es la fecha de la factura. */
+    fechaDdjj: date('fecha_ddjj'),
     anulado: boolean('anulado').notNull().default(false),
     ...trazabilidad,
   },
   (t) => [uniqueIndex('facturas_compra_numero').on(t.proveedorId, t.tipo, t.letra, t.numero), index('facturas_compra_fecha').on(t.sociedadId, t.fecha)],
+);
+
+/** Líneas de una factura de compra: cuenta contable, tratamiento de IVA, alícuota, importe e IVA (como en APPLYSYS). */
+export const facturasCompraLineas = pgTable(
+  'facturas_compra_lineas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    facturaId: uuid('factura_id').notNull().references(() => facturasCompra.id, { onDelete: 'cascade' }),
+    orden: integer('orden').notNull(),
+    cuentaId: uuid('cuenta_id').notNull().references(() => cuentas.id),
+    tipoIva: text('tipo_iva').notNull(), // gravado, exento, no_gravado
+    alicuota: numeric('alicuota', { precision: 5, scale: 2 }).notNull().default('0'),
+    importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+    iva: numeric('iva', { precision: 18, scale: 2 }).notNull().default('0'),
+    departamento: text('departamento'),
+    comentario: text('comentario'),
+    ...trazabilidad,
+  },
+  (t) => [index('facturas_compra_lineas_factura').on(t.facturaId)],
+);
+
+/** Percepciones sufridas en una factura de compra: IIBB por provincia e IVA. */
+export const facturasCompraPercepciones = pgTable(
+  'facturas_compra_percepciones',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    facturaId: uuid('factura_id').notNull().references(() => facturasCompra.id, { onDelete: 'cascade' }),
+    tipo: text('tipo').notNull(), // iibb, iva
+    jurisdiccion: text('jurisdiccion'),
+    importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+    ...trazabilidad,
+  },
+  (t) => [index('facturas_compra_percepciones_factura').on(t.facturaId)],
 );
 
 /** Orden de pago: lo transferido más las retenciones que practicamos (se depositan en SICORE). */

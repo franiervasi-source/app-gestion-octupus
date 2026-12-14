@@ -11,3 +11,4 @@ export * from './proveedores';
 export * from './proyectos';
 export * from './comercial';
 export * from './erp';
+export * from './facturas-compra';
