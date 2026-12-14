@@ -1,18 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Aviso, Boton, Campo, Entrada, mensajeDeError } from '../../componentes/ui';
 import { api } from '../../lib/api';
 import { rutaDePaso, type Yo } from '../../lib/sesion';
 import { MarcoIngreso } from './Marco';
 
-/** Alta del 2FA (primer ingreso) o verificación del código (ingresos siguientes). */
+/** Segundo factor: código por email, o alta y verificación de la app autenticadora. */
 export function SegundoFactor() {
   const navegar = useNavigate();
   const qc = useQueryClient();
   const yo = useQuery({ queryKey: ['yo'], queryFn: () => api<Yo>('/auth/yo', { silencioso: true }), retry: false });
   const [codigo, setCodigo] = useState('');
   const [codigosRecuperacion, setCodigosRecuperacion] = useState<string[] | null>(null);
+  // Código por email: se puede pedir otro a los 60 segundos
+  const [espera, setEspera] = useState(60);
+  useEffect(() => {
+    if (espera <= 0) return;
+    const t = setTimeout(() => setEspera((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [espera]);
+  const reenviar = useMutation({
+    mutationFn: () => api<{ email: string }>('/auth/2fa/reenviar', { metodo: 'POST', silencioso: true }),
+    onSuccess: () => {
+      setEspera(60);
+      setCodigo('');
+      enviar.reset();
+    },
+  });
 
   const alta = useQuery({
     queryKey: ['2fa-alta'],
@@ -64,6 +79,7 @@ export function SegundoFactor() {
   }
 
   const esAlta = yo.data.paso === 'alta_2fa';
+  const esEmail = yo.data.paso === 'codigo_email';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     enviar.mutate();
@@ -71,8 +87,14 @@ export function SegundoFactor() {
 
   return (
     <MarcoIngreso
-      titulo={esAlta ? 'Activá el segundo factor' : 'Código de verificación'}
-      bajada={esAlta ? 'Escaneá el código con Google Authenticator, Microsoft Authenticator o similar, y escribí los 6 números que muestra.' : 'Escribí los 6 números de tu app autenticadora, o un código de recuperación.'}
+      titulo={esEmail ? 'Revisá tu correo' : esAlta ? 'Activá el segundo factor' : 'Código de verificación'}
+      bajada={
+        esEmail
+          ? `Te mandamos un código de 6 números a ${yo.data.email}. Vence en 10 minutos. Si no lo ves, buscalo en correo no deseado.`
+          : esAlta
+            ? 'Escaneá el código con Google Authenticator, Microsoft Authenticator o similar, y escribí los 6 números que muestra.'
+            : 'Escribí los 6 números de tu app autenticadora, o un código de recuperación.'
+      }
     >
       <form onSubmit={submit} className="space-y-4">
         {esAlta && (
@@ -91,12 +113,19 @@ export function SegundoFactor() {
           </div>
         )}
         {enviar.isError && <Aviso tipo="error">{mensajeDeError(enviar.error)}</Aviso>}
+        {reenviar.isError && <Aviso tipo="error">{mensajeDeError(reenviar.error)}</Aviso>}
+        {reenviar.isSuccess && !enviar.isError && <Aviso tipo="ok">Te mandamos un código nuevo. El anterior ya no sirve.</Aviso>}
         <Campo etiqueta="Código">
-          <Entrada inputMode={esAlta ? 'numeric' : 'text'} autoComplete="one-time-code" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoFocus maxLength={11} />
+          <Entrada inputMode={esAlta || esEmail ? 'numeric' : 'text'} autoComplete="one-time-code" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoFocus maxLength={11} />
         </Campo>
         <Boton type="submit" className="w-full" ocupado={enviar.isPending} disabled={codigo.replace(/\s/g, '').length < 6}>
           {esAlta ? 'Activar' : 'Verificar'}
         </Boton>
+        {esEmail && (
+          <Boton type="button" variante="texto" className="w-full" disabled={espera > 0} ocupado={reenviar.isPending} onClick={() => reenviar.mutate()}>
+            {espera > 0 ? `Pedir otro código en ${espera} s` : 'Mandarme otro código'}
+          </Boton>
+        )}
         <Boton type="button" variante="texto" onClick={() => api('/auth/salir', { metodo: 'POST', silencioso: true }).finally(() => navegar('/ingresar'))}>
           Ingresar con otro usuario
         </Boton>

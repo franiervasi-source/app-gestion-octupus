@@ -29,3 +29,9 @@ Mientras no se delegue el dominio, la app responde en direcciones provisorias de
 - Merge a `main` → desarrollo (servidor de respaldo).
 - Tag `vAAAA.MM.N` → espera aprobación y publica producción (servidor principal).
 - Las migraciones de la base se aplican solas al arrancar la app.
+
+## Correo de los códigos de ingreso (SES)
+- El flujo **Infraestructura** crea en SES el dominio `octupus.com` y la dirección de avisos, y muestra en su registro los 3 registros **CNAME de DKIM** para el DNS de octupus.com.
+- Mientras el dominio no esté verificado, los mails salen desde la dirección de avisos (`/octupus/<entorno>/MAIL_FROM`), que se verifica con el link que manda AWS. SES arranca en modo prueba: solo manda a direcciones o dominios verificados. Para mandar a correos de otros dominios (por ejemplo, el estudio contable) hay que pedir la salida del modo prueba en la consola de SES.
+- La app usa las credenciales temporales del servidor (`/root/.aws/credentials`, renovadas por Systems Manager), copiadas cada 10 minutos a `/opt/octupus/aws/credentials` para el usuario de la app.
+- Si el envío falla, nadie con código por email puede ingresar. Para destrabar a un administrador: Systems Manager → Run command en el principal → `docker compose exec -T db psql -U octupus -c "update usuarios set segundo_factor='totp', mfa_activo=false where email='...'"`; en el próximo ingreso da de alta la app autenticadora.

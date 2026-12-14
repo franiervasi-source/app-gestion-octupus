@@ -45,6 +45,7 @@ export class SesionesService {
       sesionId: fila.sesion.id,
       mfaVerificada: fila.sesion.mfaVerificada,
       mfaActivo: fila.usuario.mfaActivo,
+      segundoFactor: fila.usuario.segundoFactor,
       debeCambiarClave: fila.usuario.debeCambiarClave,
       permisos: await this.permisosDe(fila.usuario.id),
     };

@@ -9,6 +9,7 @@ export interface UsuarioSesion {
   mfaVerificada: boolean;
   debeCambiarClave: boolean;
   mfaActivo: boolean;
+  segundoFactor: string;
   /** permisos por sociedad; la clave "*" vale para todas las sociedades */
   permisos: Record<string, string[]>;
 }

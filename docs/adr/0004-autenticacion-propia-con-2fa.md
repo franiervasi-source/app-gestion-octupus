@@ -11,3 +11,8 @@ Fecha: 2026-12-09 · Estado: aceptada
 - Cada ingreso, fallo, bloqueo y cambio de 2FA queda en `eventos_seguridad`.
 
 Se eligió sobre Cognito porque los usuarios y las sesiones se replican junto con la base y sobreviven al failover. Entrar con Microsoft se puede agregar después como otro método de primer factor, manteniendo el 2FA.
+
+## Actualización 14/12/2026: código por email
+A pedido de Juan Ignacio, el segundo factor por defecto pasa a ser un **código de 6 números por email** en cada ingreso (Amazon SES, 0,10 USD cada 1.000 mails). Vence a los 10 minutos, se guarda solo su hash ligado a la sesión, admite 5 intentos, un reenvío por minuto y 5 por ingreso. Quien ya tenía la app autenticadora la conserva (`usuarios.segundo_factor = 'totp'`).
+
+Es más débil que la app autenticadora: quien controle el correo de una persona y conozca su clave puede entrar. Se compensa con claves largas, bloqueo por intentos y aviso en el mail ("si no fuiste vos…"). Si hace falta volver a la app autenticadora para alguien: `update usuarios set segundo_factor = 'totp', mfa_activo = false where email = '...'` (en el próximo ingreso da de alta el QR).

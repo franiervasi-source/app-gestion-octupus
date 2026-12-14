@@ -40,6 +40,10 @@ services:
       WEB_ORIGIN: https://${DOMINIO}
       APP_VERSION: ${VERSION}
       NODE_OPTIONS: --max-old-space-size=160
+      SES_REGION: us-east-1
+      MAIL_FROM: ${MAIL_FROM}
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    volumes: ["./aws:/aws:ro"]
     restart: always
   db-desarrollo:
     image: postgres:16
@@ -57,6 +61,10 @@ services:
       WEB_ORIGIN: https://${DOMINIO_DEV}
       APP_VERSION: ${VERSION_DEV}
       NODE_OPTIONS: --max-old-space-size=128
+      SES_REGION: us-east-1
+      MAIL_FROM: ${MAIL_FROM_DEV}
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+    volumes: ["./aws:/aws:ro"]
     depends_on: [db-desarrollo]
     restart: always
   caddy:
