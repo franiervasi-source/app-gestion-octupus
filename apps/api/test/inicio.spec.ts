@@ -40,5 +40,9 @@ describe('inicio personal', () => {
     await a.post('/api/compras/proveedores', { nombre: 'Proveedor del inicio' }).set('X-Sociedad', soc);
     const r = await a.get('/api/inicio/actividad');
     expect(r.body[0]).toMatchObject({ texto: 'Creaste un proveedor', detalle: 'Proveedor del inicio', ruta: '/compras/proveedores' });
+    // Varios iguales en el mismo minuto (una importación) quedan en una línea
+    for (const n of ['Otro A', 'Otro B']) await a.post('/api/compras/proveedores', { nombre: n }).set('X-Sociedad', soc);
+    const r2 = await a.get('/api/inicio/actividad');
+    expect(r2.body[0]).toMatchObject({ texto: 'Creaste 3 proveedores', detalle: '' });
   });
 });
