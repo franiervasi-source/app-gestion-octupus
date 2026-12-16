@@ -55,10 +55,17 @@ describe('ventas y cobranzas', () => {
     expect(r.body.plazoPagoDias).toBe(45);
   });
 
+  it('el cliente guarda si recibe FCE, y editar otro dato no la borra', async () => {
+    const r = await a.patch(`/api/ventas/clientes/${cliente.id}`, { recibeFce: true, motivoSinFce: null });
+    expect(r.body).toMatchObject({ recibeFce: true, motivoSinFce: null });
+    expect((await a.patch(`/api/ventas/clientes/${cliente.id}`, { notas: 'Gran empresa' })).body.recibeFce).toBe(true);
+  });
+
   it('una factura en USD exige tipo de cambio y calcula el total en pesos y el vencimiento', async () => {
-    const base = { clienteId: cliente.id, tipo: 'FC', letra: 'A', numero: '0007-00000262', fecha: hoy, moneda: 'USD', neto: 110, iva: 23.1, cuotas: [cuotaPasada] };
+    const base = { clienteId: cliente.id, tipo: 'FC', letra: 'A', numero: '0007-00000262', fecha: hoy, moneda: 'USD', neto: 110, iva: 23.1, fce: true, cuotas: [cuotaPasada] };
     expect((await a.post('/api/ventas/comprobantes', base)).status).toBe(400);
     const r = await a.post('/api/ventas/comprobantes', { ...base, tipoCambio: 1500 });
+    expect(r.body.fce).toBe(true);
     expect(r.status).toBe(201);
     expect(r.body.totalLocal).toBe('199650.00');
     expect(r.body.vencimiento > hoy).toBe(true);

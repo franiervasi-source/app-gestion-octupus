@@ -18,3 +18,5 @@ Clic en la fila del usuario:
 Menú **Administración → Roles y permisos**. Cada rol es una lista de permisos por módulo: ver, crear y editar, aprobar y cerrar, exportar. "Ver sueldos y liquidaciones" es un permiso aparte de Recursos humanos.
 
 Roles iniciales: Administrador, Dirección, Accionista, Finanzas, Comercial, Operaciones, RRHH y Solo lectura.
+
+En la ficha de cada usuario se puede corregir el nombre y apellido con *Guardar nombre*.

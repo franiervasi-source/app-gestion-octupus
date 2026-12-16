@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoun
 import { ApiTags } from '@nestjs/swagger';
 import { errorDeLinea, mapearProveedorApplysys, totalesFactura, unificarPorCuit } from '@octupus/dominio';
 import Decimal from 'decimal.js';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, tienePermiso, Usuario, type UsuarioSesion } from '../../comun/decoradores';
@@ -293,6 +293,11 @@ export class ComprasController {
     const s = this.sociedad(u, soc, 'compras:editar');
     const [p] = await this.dbs.db.select().from(proveedores).where(eq(proveedores.id, b.proveedorId));
     if (!p || p.sociedadId !== s) throw new BadRequestException('El proveedor no es de esta sociedad');
+    // Como en APPLYSYS, la orden de pago sin número toma el que sigue (OP-00000001, OP-00000002…)
+    if (!b.numero) {
+      const [ult] = await this.dbs.db.select({ n: sql<number>`coalesce(max((substring(${pagos.numero} from '^OP-(\\d+)$'))::int), 0)` }).from(pagos).where(eq(pagos.sociedadId, s));
+      b.numero = `OP-${String(Number(ult.n) + 1).padStart(8, '0')}`;
+    }
     if (b.cuentaTesoreriaId) {
       const [c] = await this.dbs.db.select().from(cuentasTesoreria).where(eq(cuentasTesoreria.id, b.cuentaTesoreriaId));
       if (!c || c.sociedadId !== s) throw new BadRequestException('La cuenta de pago no es de esta sociedad');

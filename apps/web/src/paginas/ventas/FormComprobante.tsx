@@ -4,7 +4,7 @@ import { Aviso, Boton, Campo, Entrada, mensajeDeError, Selector } from '../../co
 import { api } from '../../lib/api';
 import { hoyIso, moneda as fmtMoneda } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
-import type { Cliente, Comprobante } from '../../lib/ventas';
+import { type Cliente, type Comprobante, leyendaTipoCambio, propuestaFce } from '../../lib/ventas';
 
 export interface Inicial {
   clienteId?: string;
@@ -23,6 +23,7 @@ export function FormComprobante({ inicial = {}, alListo }: { inicial?: Inicial; 
   const clientes = useQuery({ queryKey: ['ventas-clientes'], queryFn: () => api<Cliente[]>('/ventas/clientes') });
   const comps = useQuery({ queryKey: ['ventas-comprobantes'], queryFn: () => api<Comprobante[]>('/ventas/comprobantes') });
   const [d, setD] = useState({ clienteId: inicial.clienteId ?? '', tipo: inicial.tipo ?? 'FC', letra: 'A', numero: '', fecha: hoyIso(), vencimiento: '', moneda: inicial.moneda ?? 'USD', tipoCambio: '', neto: inicial.neto ?? '', iva: inicial.iva ?? '', detalle: inicial.detalle ?? '', ordenCompra: '', aplicaA: inicial.aplicaA ?? '', cae: '' });
+  const [fce, setFce] = useState<boolean | null>(null); // null: lo que propone la app
   const set = (k: keyof typeof d) => ({ value: d[k], onChange: (e: { target: { value: string } }) => setD((v) => ({ ...v, [k]: e.target.value })) });
   const cliente = clientes.data?.find((c) => c.id === d.clienteId);
   const soc = sociedades.find((s) => s.id === cliente?.sociedadId);
@@ -49,11 +50,16 @@ export function FormComprobante({ inicial = {}, alListo }: { inicial?: Inicial; 
 
   const facturasCliente = useMemo(() => (comps.data ?? []).filter((c) => c.clienteId === d.clienteId && c.tipo === 'FC' && !c.anulado), [comps.data, d.clienteId]);
   const total = (Number(d.neto) || 0) + (Number(d.iva) || 0);
+  const totalLocal = extranjera ? total * (Number(d.tipoCambio) || 0) : total;
+  const propuesta = propuestaFce(cliente, totalLocal, d.fecha);
+  const esFce = local === 'ARS' && d.letra === 'A' && (fce ?? propuesta.fce);
+  // La leyenda del tipo de cambio va en la factura, como en las de Octupus
+  const leyenda = extranjera && local === 'ARS' && tc.data && Number(d.tipoCambio) === Number(tc.data.valor) ? leyendaTipoCambio(Number(d.tipoCambio), tc.data.fecha) : '';
 
   const m = useMutation({
     mutationFn: () =>
       api('/ventas/comprobantes', {
-        cuerpo: { ...d, tipoCambio: extranjera ? Number(d.tipoCambio) : 1, neto: Number(d.neto), iva: Number(d.iva || 0), vencimiento: d.vencimiento || null, aplicaA: d.tipo === 'FC' ? null : d.aplicaA || null, letra: d.letra || null, cuotas: d.tipo === 'FC' ? (inicial.cuotas ?? []) : [] },
+        cuerpo: { ...d, fce: esFce, detalle: [d.detalle, leyenda && !d.detalle.includes('TC BNA') ? leyenda : ''].filter(Boolean).join(' · ') || null, tipoCambio: extranjera ? Number(d.tipoCambio) : 1, neto: Number(d.neto), iva: Number(d.iva || 0), vencimiento: d.vencimiento || null, aplicaA: d.tipo === 'FC' ? null : d.aplicaA || null, letra: d.letra || null, cuotas: d.tipo === 'FC' ? (inicial.cuotas ?? []) : [] },
       }),
     onSuccess: alListo,
   });
@@ -101,6 +107,13 @@ export function FormComprobante({ inicial = {}, alListo }: { inicial?: Inicial; 
         <div className="sm:col-span-2"><Campo etiqueta="Detalle"><Entrada {...set('detalle')} /></Campo></div>
         <Campo etiqueta="Orden de compra"><Entrada {...set('ordenCompra')} /></Campo>
       </div>
+      {local === 'ARS' && d.letra === 'A' && cliente && (
+        <div className="rounded border border-linea p-3 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={esFce} onChange={(e) => setFce(e.target.checked)} /> Factura de Crédito Electrónica MiPyME</label>
+          <p className="mt-1 text-xs text-texto-suave">{fce === null ? `Propuesta: ${propuesta.motivo}` : fce === propuesta.fce ? propuesta.motivo : `Cambiado a mano. La app proponía ${propuesta.fce ? 'FCE' : 'factura común'}: ${propuesta.motivo}`}</p>
+        </div>
+      )}
+      {leyenda && <p className="text-xs text-texto-suave">Se agrega al detalle: <span className="font-mono">{leyenda}</span></p>}
       <Campo etiqueta="CAE" ayuda="Código de autorización de ARCA (opcional)"><Entrada {...set('cae')} /></Campo>
       {!!inicial.cuotas?.length && d.tipo === 'FC' && <p className="text-sm text-texto-suave">La factura queda asignada a la cuota del plan desde la que la cargaste.</p>}
       <div className="flex justify-end"><Boton type="submit" ocupado={m.isPending}>Guardar comprobante</Boton></div>

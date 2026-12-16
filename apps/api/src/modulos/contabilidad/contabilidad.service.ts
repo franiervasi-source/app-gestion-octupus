@@ -3,7 +3,7 @@ import { asientoDeCobro, asientoDeComprobante, type ClaveCuenta, CLAVES_VENTAS, 
 import Decimal from 'decimal.js';
 import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
-import { asientos, asientosLineas, cierresContables, clientes, cobros, comprobantes, cuentas, cuentasAutomaticas } from '../../db/esquema';
+import { asientos, asientosLineas, cierresContables, clientes, cobros, comprobantes, cuentas, cuentasAutomaticas, cuentasTesoreria } from '../../db/esquema';
 
 export const hoyAr = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
@@ -100,7 +100,13 @@ export class ContabilidadService {
     if (!m) return null;
     const [ya] = await tx.select().from(asientos).where(and(eq(asientos.origen, 'cobro'), eq(asientos.origenId, cobroId), eq(asientos.anulado, false)));
     if (ya) return ya;
-    return this.registrar(tx, { sociedadId: c.c.sociedadId, fecha: c.c.fecha, descripcion: `Cobro ${c.c.numero ?? ''} de ${c.cliente}`.replace(/\s+/g, ' '), origen: 'cobro', origenId: c.c.id, lineas: asientoDeCobro({ ...c.c, cliente: c.cliente }, m) });
+    return this.registrar(tx, { sociedadId: c.c.sociedadId, fecha: c.c.fecha, descripcion: `Cobro ${c.c.numero ?? ''} de ${c.cliente}`.replace(/\s+/g, ' '), origen: 'cobro', origenId: c.c.id, lineas: asientoDeCobro({ ...c.c, cliente: c.cliente, cuentaBancoId: await this.cuentaContableDeTesoreria(tx, c.c.cuentaTesoreriaId) }, m) });
+  }
+
+  private async cuentaContableDeTesoreria(tx: Tx, id: string | null) {
+    if (!id) return null;
+    const [c] = await tx.select({ id: cuentasTesoreria.cuentaContableId }).from(cuentasTesoreria).where(eq(cuentasTesoreria.id, id));
+    return c?.id ?? null;
   }
 
   /** Contabiliza los comprobantes y cobros que todavía no tienen asiento (por ejemplo, los cargados antes de este módulo). */

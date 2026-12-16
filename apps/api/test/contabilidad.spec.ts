@@ -95,3 +95,23 @@ describe('contabilidad', () => {
     expect(r.body.mensaje).toContain('cerrada');
   });
 });
+
+describe('cobros con cuenta de tesorería', () => {
+  it('el cobro va a la cuenta contable del banco elegido', async () => {
+    // La contabilidad quedó cerrada hasta hoy en las pruebas anteriores
+    const manana = new Date(Date.now() + 21 * 3600_000).toISOString().slice(0, 10);
+    const cli = (await a.post('/api/ventas/clientes', { sociedadId: soc, nombre: 'Claro', identificacionFiscal: '30-66328849-7' })).body;
+    const r = await a.post('/api/ventas/comprobantes', { clienteId: cli.id, tipo: 'FC', letra: 'A', numero: '0006-00000180', fecha: manana, moneda: 'ARS', neto: 1000, iva: 210 });
+    expect([r.status, r.body.mensaje]).toEqual([201, undefined]);
+    const fc = r.body;
+    const banco = plan.find((c) => c.imputable && c.codigo.startsWith('1.1.01') && c.codigo !== '1.1.01.10')!;
+    const bbva = (await S(a.post('/api/caja/cuentas', { nombre: 'BBVA cobros', cuentaContableId: banco.id }))) as unknown as { body: { id: string } };
+    const otra = await a.post('/api/ventas/cobros', { clienteId: cli.id, fecha: manana, recibido: 1210, cuentaTesoreriaId: '00000000-0000-4000-8000-000000000000', aplicaciones: [{ comprobanteId: fc.id, importe: 1210 }] });
+    expect(otra.status).toBe(400);
+    const cob = await a.post('/api/ventas/cobros', { clienteId: cli.id, fecha: manana, recibido: 1210, cuentaTesoreriaId: bbva.body.id, aplicaciones: [{ comprobanteId: fc.id, importe: 1210 }] });
+    expect(cob.status).toBe(201);
+    expect(cob.body.cuenta).toBe('BBVA cobros');
+    const d = (await S(a.get(`/api/contabilidad/diario?desde=${manana}&hasta=${manana}`))) as unknown as { body: { origen: string; lineas: { codigo: string; debe: string }[] }[] };
+    expect(d.body.at(-1)!.lineas[0]).toMatchObject({ codigo: banco.codigo, debe: '1210.00' });
+  });
+});

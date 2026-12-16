@@ -169,6 +169,20 @@
       "when": 1797262075092,
       "tag": "0023_facturas_compra_lineas_auditoria",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797427732715,
+      "tag": "0024_cobros_cuenta_tesoreria",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797427941470,
+      "tag": "0025_fce",
+      "breakpoints": true
     }
   ]
 }

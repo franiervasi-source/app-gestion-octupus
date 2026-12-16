@@ -87,8 +87,8 @@ function FormPago({ alListo }: { alListo: () => void }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="col-span-2"><Campo etiqueta="Proveedor"><Selector {...set('proveedorId')} onChange={(e) => { setD({ ...d, proveedorId: e.target.value }); setAplic({}); }} required><option value="">Elegí el proveedor</option>{provs.data?.sort((a, b) => a.nombre.localeCompare(b.nombre)).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</Selector></Campo></div>
         <Campo etiqueta="Fecha"><Entrada type="date" {...set('fecha')} required /></Campo>
-        <Campo etiqueta="Orden de pago"><Entrada {...set('numero')} /></Campo>
-        <Campo etiqueta="Desde la cuenta"><Selector {...set('cuentaTesoreriaId')}><option value="">Banco por defecto</option>{cuentas.data?.filter((c) => c.activo).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Selector></Campo>
+        <Campo etiqueta="Orden de pago" ayuda="Vacío: el número que sigue"><Entrada {...set('numero')} /></Campo>
+        <Campo etiqueta="Sale de"><Selector {...set('cuentaTesoreriaId')} required><option value="">Elegí la cuenta</option>{cuentas.data?.filter((c) => c.activo && c.tipo !== 'inversion').map((c) => <option key={c.id} value={c.id}>{c.nombre}{c.moneda !== 'ARS' ? ` (${c.moneda})` : ''}</option>)}</Selector></Campo>
         <Campo etiqueta="Transferido ($)"><Entrada inputMode="decimal" {...set('pagado')} required /></Campo>
       </div>
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">

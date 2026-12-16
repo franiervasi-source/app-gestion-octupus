@@ -148,20 +148,26 @@ function NuevoUsuario({ abierto, alCerrar, alCrear }: { abierto: boolean; alCerr
 function EditarUsuario({ usuario, alCerrar, alClave }: { usuario: UsuarioFila; alCerrar: () => void; alClave: (c: string) => void }) {
   const qc = useQueryClient();
   const [asignaciones, setAsignaciones] = useState<Asignacion[]>(usuario.roles.map((r) => ({ rolId: r.rolId, sociedadId: r.sociedadId })));
+  const [nombre, setNombre] = useState(usuario.nombre);
   const listo = () => {
     qc.invalidateQueries({ queryKey: ['usuarios'] });
     alCerrar();
   };
   const roles = useMutation({ mutationFn: () => api(`/usuarios/${usuario.id}/roles`, { metodo: 'PUT', cuerpo: { asignaciones } }), onSuccess: listo });
+  const renombrar = useMutation({ mutationFn: () => api(`/usuarios/${usuario.id}`, { metodo: 'PATCH', cuerpo: { nombre } }), onSuccess: listo });
   const activo = useMutation({ mutationFn: () => api(`/usuarios/${usuario.id}`, { metodo: 'PATCH', cuerpo: { activo: !usuario.activo } }), onSuccess: listo });
   const clave = useMutation({ mutationFn: () => api<{ claveTemporal: string }>(`/usuarios/${usuario.id}/restablecer-clave`, { metodo: 'POST' }), onSuccess: (r) => { alClave(r.claveTemporal); listo(); } });
   const mfa = useMutation({ mutationFn: () => api(`/usuarios/${usuario.id}/restablecer-2fa`, { metodo: 'POST' }), onSuccess: listo });
-  const error = roles.error ?? activo.error ?? clave.error ?? mfa.error;
+  const error = renombrar.error ?? roles.error ?? activo.error ?? clave.error ?? mfa.error;
 
   return (
     <Dialogo abierto titulo={usuario.nombre} alCerrar={alCerrar} ancho="max-w-xl">
       <div className="space-y-6">
         {error && <Aviso tipo="error">{mensajeDeError(error)}</Aviso>}
+        <section className="flex items-end gap-2">
+          <div className="flex-1"><Campo etiqueta="Nombre y apellido"><Entrada value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo></div>
+          <Boton variante="secundario" disabled={nombre.trim().length < 2 || nombre === usuario.nombre} ocupado={renombrar.isPending} onClick={() => renombrar.mutate()}>Guardar nombre</Boton>
+        </section>
         <section>
           <p className="mb-2 text-sm font-medium">Roles</p>
           <EditorAsignaciones valor={asignaciones} alCambiar={setAsignaciones} />
