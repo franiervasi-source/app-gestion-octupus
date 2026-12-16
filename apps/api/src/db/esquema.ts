@@ -507,6 +507,11 @@ export const proveedores = pgTable(
     inscriptoGanancias: boolean('inscripto_ganancias').notNull().default(true),
     /** Certificado de exclusión de retenciones de Ganancias vigente hasta esta fecha. */
     exclusionGananciasHasta: date('exclusion_ganancias_hasta'),
+    /** Por qué se le retiene o no (lo ve quien arme la próxima orden de pago). */
+    retencionMotivo: text('retencion_motivo'),
+    /** Quién y cuándo decidió si se le retiene; vacío = todavía nadie lo definió. */
+    retencionDefinidaPor: uuid('retencion_definida_por').references((): AnyPgColumn => usuarios.id),
+    retencionDefinidaEl: ts('retencion_definida_el'),
     notas: text('notas'),
     activo: boolean('activo').notNull().default(true),
     ...trazabilidad,
@@ -601,6 +606,22 @@ export const pagos = pgTable('pagos', {
   /** Copiado de APPLYSYS (2026): ya está en el diario copiado, no genera asiento. */
   historico: boolean('historico').notNull().default(false),
   anulado: boolean('anulado').notNull().default(false),
+  ...trazabilidad,
+});
+
+/**
+ * Formas de pago de una orden de pago, como en APPLYSYS: transferencias, cheques propios,
+ * cheques de terceros y efectivo, cada una de una cuenta de tesorería.
+ */
+export const pagosMedios = pgTable('pagos_medios', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  pagoId: uuid('pago_id').notNull().references(() => pagos.id),
+  forma: text('forma').notNull(), // transferencia, cheque_propio, cheque_tercero, efectivo
+  cuentaTesoreriaId: uuid('cuenta_tesoreria_id').notNull().references(() => cuentasTesoreria.id),
+  importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+  acreditacion: date('acreditacion'),
+  numeroCheque: text('numero_cheque'),
+  comentario: text('comentario'),
   ...trazabilidad,
 });
 

@@ -157,12 +157,23 @@ export function asientoDeFacturaCompra(
 }
 
 /** Asiento de un pago a proveedor: Proveedores (D) a Banco + Retenciones practicadas a depositar (H). */
-export function asientoDePago(p: { pagado: Decimal.Value; retGanancias: Decimal.Value; retIva: Decimal.Value; retIibb: Decimal.Value; retSuss: Decimal.Value; numero: string | null; proveedor: string; cuentaBancoId?: string | null }, m: Pick<MapaCuentas, 'proveedores' | 'banco' | 'retenciones_a_depositar'>): LineaAsiento[] {
+/**
+ * Asiento de una orden de pago. Con `medios` (transferencias, cheques, efectivo) acredita cada cuenta
+ * de tesorería por lo que salió de ella; sin medios, todo lo pagado sale de `cuentaBancoId` o del banco.
+ */
+export function asientoDePago(p: { pagado: Decimal.Value; retGanancias: Decimal.Value; retIva: Decimal.Value; retIibb: Decimal.Value; retSuss: Decimal.Value; numero: string | null; proveedor: string; cuentaBancoId?: string | null; medios?: { cuentaBancoId: string | null; importe: Decimal.Value }[] }, m: Pick<MapaCuentas, 'proveedores' | 'banco' | 'retenciones_a_depositar'>): LineaAsiento[] {
   const det = `Pago ${p.numero ?? ''} ${p.proveedor}`.replace(/\s+/g, ' ').trim();
   const ret = new Decimal(p.retGanancias).plus(p.retIva).plus(p.retIibb).plus(p.retSuss);
   const total = ret.plus(p.pagado);
   const lineas: LineaAsiento[] = [{ cuentaId: m.proveedores, debe: total.toFixed(2), haber: '0', detalle: det }];
-  if (new Decimal(p.pagado).gt(0)) lineas.push({ cuentaId: p.cuentaBancoId || m.banco, debe: '0', haber: new Decimal(p.pagado).toFixed(2), detalle: det });
+  if (p.medios?.length) {
+    const porCuenta = new Map<string, Decimal>();
+    for (const x of p.medios) {
+      const c = x.cuentaBancoId || m.banco;
+      porCuenta.set(c, (porCuenta.get(c) ?? new Decimal(0)).plus(x.importe));
+    }
+    for (const [c, imp] of porCuenta) if (imp.gt(0)) lineas.push({ cuentaId: c, debe: '0', haber: imp.toFixed(2), detalle: det });
+  } else if (new Decimal(p.pagado).gt(0)) lineas.push({ cuentaId: p.cuentaBancoId || m.banco, debe: '0', haber: new Decimal(p.pagado).toFixed(2), detalle: det });
   if (ret.gt(0)) lineas.push({ cuentaId: m.retenciones_a_depositar, debe: '0', haber: ret.toFixed(2), detalle: det });
   return lineas;
 }

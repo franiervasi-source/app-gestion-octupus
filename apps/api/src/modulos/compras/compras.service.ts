@@ -3,7 +3,7 @@ import { asientoDeFacturaCompra, asientoDePago, baseSinIva, calcularRetencionGan
 import Decimal from 'decimal.js';
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
-import { asientos, cuentasTesoreria, escalasGanancias, facturasCompra, facturasCompraLineas, pagos, pagosAplicaciones, proveedores, regimenesGanancias } from '../../db/esquema';
+import { asientos, cuentasTesoreria, escalasGanancias, facturasCompra, facturasCompraLineas, pagos, pagosMedios, pagosAplicaciones, proveedores, regimenesGanancias } from '../../db/esquema';
 import { ContabilidadService, hoyAr } from '../contabilidad/contabilidad.service';
 
 /** Compras: facturas recibidas, pagos con retenciones practicadas, saldos con proveedores y libros. */
@@ -87,7 +87,8 @@ export class ComprasService {
     if (!m) return null;
     let cuentaBancoId: string | null = null;
     if (x.p.cuentaTesoreriaId) [{ cuentaBancoId }] = await tx.select({ cuentaBancoId: cuentasTesoreria.cuentaContableId }).from(cuentasTesoreria).where(eq(cuentasTesoreria.id, x.p.cuentaTesoreriaId));
-    return this.conta.registrar(tx, { sociedadId: x.p.sociedadId, fecha: x.p.fecha, descripcion: `Pago ${x.p.numero ?? ''} a ${x.proveedor}`.replace(/\s+/g, ' '), origen: 'pago', origenId: x.p.id, lineas: asientoDePago({ ...x.p, proveedor: x.proveedor, cuentaBancoId }, m) });
+    const medios = await tx.select({ cuentaBancoId: cuentasTesoreria.cuentaContableId, importe: pagosMedios.importe }).from(pagosMedios).innerJoin(cuentasTesoreria, eq(cuentasTesoreria.id, pagosMedios.cuentaTesoreriaId)).where(eq(pagosMedios.pagoId, x.p.id));
+    return this.conta.registrar(tx, { sociedadId: x.p.sociedadId, fecha: x.p.fecha, descripcion: `Pago ${x.p.numero ?? ''} a ${x.proveedor}`.replace(/\s+/g, ' '), origen: 'pago', origenId: x.p.id, lineas: asientoDePago({ ...x.p, proveedor: x.proveedor, cuentaBancoId, medios }, m) });
   }
 
   async anularAsientoDe(tx: Tx, origen: 'factura_compra' | 'pago', id: string) {
