@@ -74,4 +74,34 @@ describe('copia de 2026 desde APPLYSYS', () => {
     expect(r.map((x) => [x.documento, x.importe.toNumber()])).toEqual([[0, 70], [1, 30]]);
     expect(new Decimal(r.reduce((a, x) => a + x.importe.toNumber(), 0)).toNumber()).toBe(100);
   });
+
+  it('sueldos, cargas sociales y retenciones de Ganancias: proveedores con su propia cuenta, como en APPLYSYS', () => {
+    const A = 'AFIP RET GCIAS PQ';
+    const diario = [
+      // Factura de AFIP que pasa las retenciones practicadas: debita y acredita 21713; la factura es lo acreditado
+      l('2026-07-21', 9, '21713', 0, 69171.95, 'Compras', 'Factura C', 'Factura Cpra. C', '121072026', A),
+      l('2026-07-21', 9, '21713', 69171.95, 0, 'Compras', 'Factura C', 'Factura Cpra. C', '121072026', A),
+      // Factura de retenciones sobre sueldos
+      l('2026-07-07', 11, '5111', 221862.59, 0, 'Compras', 'Factura C', 'Factura Cpra. C', '107072026', A),
+      l('2026-07-07', 11, '21713', 0, 221862.59, 'Compras', 'Factura C', 'Factura Cpra. C', '107072026', A),
+      // Pago
+      l('2026-08-10', 3, '21713', 221862.59, 0, 'Pagos', 'Orden de Pago a Proveedor', 'Orden de Pago', '400020500', A),
+      l('2026-08-10', 3, '1120', 0, 221862.59, 'Pagos', 'Orden de Pago a Proveedor', 'Trans.Bancaria', null, A),
+      // Sueldos: Billing Report y su pago
+      l('2026-11-30', 2, '5111', 32505603, 0, 'Compras', 'Billing Report', 'Billing Report', '200112026', 'SUELDOSPQ'),
+      l('2026-11-30', 2, '21611', 0, 32505603, 'Compras', 'Billing Report', 'Billing Report', '200112026', 'SUELDOSPQ'),
+      // Una retención de una orden de pago a otro proveedor sigue siendo retención, no deuda con AFIP
+      l('2026-12-10', 3, '21111', 1940427.82, 0, 'Pagos', 'Orden de Pago a Proveedor', 'Orden de Pago', '400020930', 'MEDICUS SOCIEDAD ANONIMA'),
+      l('2026-12-10', 3, '21713', 0, 36897.89, 'Pagos', 'Orden de Pago a Proveedor', 'Orden de Pago', '400020930', 'MEDICUS SOCIEDAD ANONIMA'),
+      l('2026-12-10', 3, '1120', 0, 1903529.93, 'Pagos', 'Orden de Pago a Proveedor', 'Trans.Bancaria', null, 'MEDICUS SOCIEDAD ANONIMA'),
+    ];
+    const h = historicosDelDiario(agruparDiario(diario));
+    const afip = h.compras.filter((c) => c.razonSocial === A);
+    expect(afip.map((c) => [c.tipo, c.total.toFixed(2)])).toEqual([['FC', '221862.59'], ['FC', '69171.95']]);
+    expect(afip[1].gastos.map((g) => [g.cuentaCodigo, g.importe.toFixed(2)])).toEqual([['21713', '69171.95']]);
+    expect(h.pagos.filter((p) => p.razonSocial === A).map((p) => p.total.toFixed(2))).toEqual(['221862.59']);
+    expect(h.compras.find((c) => c.razonSocial === 'SUELDOSPQ')?.total.toFixed(2)).toBe('32505603.00');
+    expect(h.pagos.find((p) => p.razonSocial.startsWith('MEDICUS'))).toMatchObject({ retenciones: expect.anything() });
+    expect(h.pagos.find((p) => p.razonSocial.startsWith('MEDICUS'))!.retenciones.toFixed(2)).toBe('36897.89');
+  });
 });

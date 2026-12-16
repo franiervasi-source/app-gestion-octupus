@@ -191,3 +191,9 @@ Juan Ignacio pidió ver lo mismo en la app y en APPLYSYS: libro diario desde el 
 ## Filtros de búsqueda
 - Las listas (comprobantes, cobros, facturas recibidas, órdenes de pago, históricos) y el libro diario tienen la misma barra: texto libre (cada palabra tiene que aparecer, sin importar tildes ni mayúsculas), período (este mes, mes anterior, este año, entre fechas) y los filtros propios (tipo, estado, cuenta, origen).
 - En el libro diario el texto busca en la descripción (incluida la razón social de APPLYSYS), el detalle, la cuenta, el número y el importe, escrito con o sin puntos.
+
+## Sueldos como proveedores (como en APPLYSYS)
+- SUELDOSPQ (cuenta 21611), CARGAS SOCIALES PQ (2141) y AFIP RET GCIAS PQ (21713) son proveedores comunes: el Billing Report o la factura de AFIP es la deuda y la orden de pago la cancela. Aparecen en Proveedores, Facturas recibidas y Órdenes de pago, y además juntos en la pestaña Compras › Sueldos (saldo de cada uno, facturas y órdenes con filtros).
+- La marca "Es de sueldos" está en la ficha del proveedor; se puede poner a cualquier otro.
+- En la copia de APPLYSYS, para estos tres la factura es lo acreditado en su cuenta y el pago lo debitado. Las facturas de AFIP debitan y acreditan 21713 por lo mismo: pasan al proveedor AFIP las retenciones practicadas en las órdenes de pago. Las retenciones de las órdenes a otros proveedores siguen siendo retenciones, no deuda con AFIP.
+- Saldos al 31/12/2025: Sueldos 34.209.404,95 y Cargas sociales 19.358.277,80 (iguales a la apertura de APPLYSYS); AFIP Ret. Ganancias 368.527,04.

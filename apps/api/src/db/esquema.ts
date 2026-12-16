@@ -508,6 +508,8 @@ export const proveedores = pgTable(
     /** Certificado de exclusión de retenciones de Ganancias vigente hasta esta fecha. */
     exclusionGananciasHasta: date('exclusion_ganancias_hasta'),
     /** Por qué se le retiene o no (lo ve quien arme la próxima orden de pago). */
+    /** Proveedor de sueldos (sueldos, cargas sociales, retenciones de Ganancias): además aparece en la pestaña Sueldos. */
+    sueldos: boolean('sueldos').notNull().default(false),
     retencionMotivo: text('retencion_motivo'),
     /** Quién y cuándo decidió si se le retiene; vacío = todavía nadie lo definió. */
     retencionDefinidaPor: uuid('retencion_definida_por').references((): AnyPgColumn => usuarios.id),

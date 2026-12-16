@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { agruparDiario, aplicarPorAntiguedad, historicosDelDiario, type LineaDiarioApplysys } from '@octupus/dominio';
+import { agruparDiario, aplicarPorAntiguedad, CUENTA_PROPIA_PROVEEDOR, historicosDelDiario, type LineaDiarioApplysys } from '@octupus/dominio';
 import Decimal from 'decimal.js';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../comun/db.service';
@@ -251,7 +251,7 @@ export class CopiaApplysysService {
       const razon = razonOriginal || 'Sin proveedor (APPLYSYS)';
       const id = provPorNombre.get(normal(razon));
       if (id) return id;
-      const [n] = await tx.insert(proveedores).values({ sociedadId, nombre: razon, razonSocial: razonOriginal || null }).returning();
+      const [n] = await tx.insert(proveedores).values({ sociedadId, nombre: razon, razonSocial: razonOriginal || null, sueldos: razon.replace(/\s+/g, ' ').trim().toUpperCase() in CUENTA_PROPIA_PROVEEDOR }).returning();
       provPorNombre.set(normal(razon), n.id);
       proveedoresCreados.push(n.nombre);
       return n.id;

@@ -204,6 +204,13 @@
       "when": 1797442495640,
       "tag": "0028_inicio_personal",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797447688621,
+      "tag": "0029_proveedores_sueldos",
+      "breakpoints": true
     }
   ]
 }

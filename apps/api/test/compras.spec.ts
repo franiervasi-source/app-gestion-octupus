@@ -170,6 +170,20 @@ describe('factura de compra con varias líneas, como en APPLYSYS', () => {
 });
 
 
+describe('proveedores de sueldos', () => {
+  it('se marcan como de sueldos y siguen siendo proveedores comunes', async () => {
+    const r = await S(a.post('/api/compras/proveedores', { nombre: 'SUELDOSPQ', sueldos: true }));
+    expect(r.status).toBe(201);
+    expect(r.body.sueldos).toBe(true);
+    const otro = await S(a.post('/api/compras/proveedores', { nombre: 'CARGAS SOCIALES PQ' }));
+    expect(otro.body.sueldos).toBe(false);
+    const e = await S(a.patch(`/api/compras/proveedores/${otro.body.id}`, { sueldos: true }));
+    expect(e.body.sueldos).toBe(true);
+    const l = (await S(a.get('/api/compras/proveedores'))).body.filter((p: { sueldos: boolean }) => p.sueldos).map((p: { nombre: string }) => p.nombre).sort();
+    expect(l).toEqual(['CARGAS SOCIALES PQ', 'SUELDOSPQ']);
+  });
+});
+
 describe('orden de pago como en APPLYSYS', () => {
   it('marca si al proveedor se le retiene, con motivo, quién y cuándo', async () => {
     const p = await S(a.post('/api/compras/proveedores', { nombre: 'APPLYSYS PQ', identificacionFiscal: '30-71111111-5' }));

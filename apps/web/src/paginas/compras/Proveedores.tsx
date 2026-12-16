@@ -32,7 +32,7 @@ export function Proveedores() {
           { titulo: 'CUIT', celda: (p) => p.identificacionFiscal ?? <span className="text-atencion">Falta</span> },
           { titulo: 'Gasto', celda: (p) => (p.cuentaGastoId ? cuentaDe.get(p.cuentaGastoId)?.nombre : <span className="text-texto-suave">Sin asignar</span>) },
           { titulo: 'Plazo', numerica: true, celda: (p) => `${p.plazoPagoDias} días` },
-          { titulo: '', celda: (p) => <span className="flex items-center gap-3">{p.sujetoRetencion && <Insignia>Retención Ganancias</Insignia>}{!p.activo && <Insignia>Inactivo</Insignia>}<Link onClick={(e) => e.stopPropagation()} to={`/compras/cuenta-corriente?proveedor=${p.id}`} className="text-tinta hover:underline">Cuenta corriente</Link></span> },
+          { titulo: '', celda: (p) => <span className="flex items-center gap-3">{p.sueldos && <Insignia>Sueldos</Insignia>}{p.sujetoRetencion && <Insignia>Retención Ganancias</Insignia>}{!p.activo && <Insignia>Inactivo</Insignia>}<Link onClick={(e) => e.stopPropagation()} to={`/compras/cuenta-corriente?proveedor=${p.id}`} className="text-tinta hover:underline">Cuenta corriente</Link></span> },
         ]}
       />
       <Dialogo abierto={importar} titulo="Importar proveedores desde APPLYSYS" alCerrar={() => setImportar(false)} ancho="max-w-2xl">
@@ -46,7 +46,7 @@ export function Proveedores() {
 }
 
 function FormProveedor({ proveedor, cuentas, alListo }: { proveedor: Proveedor | null; cuentas: Cuenta[]; alListo: () => void }) {
-  const [d, setD] = useState({ nombre: proveedor?.nombre ?? '', razonSocial: proveedor?.razonSocial ?? '', identificacionFiscal: proveedor?.identificacionFiscal ?? '', condicionIva: proveedor?.condicionIva ?? 'Responsable inscripto', cuentaGastoId: proveedor?.cuentaGastoId ?? '', email: proveedor?.email ?? '', cbu: proveedor?.cbu ?? '', plazoPagoDias: String(proveedor?.plazoPagoDias ?? 30), sujetoRetencion: proveedor?.sujetoRetencion ?? false, regimenGanancias: String(proveedor?.regimenGanancias ?? '94'), inscriptoGanancias: proveedor?.inscriptoGanancias ?? true, exclusionGananciasHasta: proveedor?.exclusionGananciasHasta ?? '', activo: proveedor?.activo ?? true });
+  const [d, setD] = useState({ nombre: proveedor?.nombre ?? '', razonSocial: proveedor?.razonSocial ?? '', identificacionFiscal: proveedor?.identificacionFiscal ?? '', condicionIva: proveedor?.condicionIva ?? 'Responsable inscripto', cuentaGastoId: proveedor?.cuentaGastoId ?? '', email: proveedor?.email ?? '', cbu: proveedor?.cbu ?? '', plazoPagoDias: String(proveedor?.plazoPagoDias ?? 30), sujetoRetencion: proveedor?.sujetoRetencion ?? false, regimenGanancias: String(proveedor?.regimenGanancias ?? '94'), inscriptoGanancias: proveedor?.inscriptoGanancias ?? true, exclusionGananciasHasta: proveedor?.exclusionGananciasHasta ?? '', sueldos: proveedor?.sueldos ?? false, activo: proveedor?.activo ?? true });
   const regimenes = useQuery({ queryKey: ['compras-regimenes'], queryFn: () => api<RegimenGanancias[]>('/compras/regimenes-ganancias') });
   const unicos = [...new Map((regimenes.data ?? []).filter((r) => r.verificado).map((r) => [r.codigo, r])).values()];
   const set = (k: keyof typeof d) => ({ value: String(d[k]), onChange: (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value }) });
@@ -75,6 +75,7 @@ function FormProveedor({ proveedor, cuentas, alListo }: { proveedor: Proveedor |
           </div>
         )}
       </fieldset>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.sueldos} onChange={(e) => setD({ ...d, sueldos: e.target.checked })} /> Es de sueldos (sueldos, cargas sociales o retenciones de Ganancias): también aparece en la pestaña Sueldos</label>
       {proveedor && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Proveedor activo</label>}
       <div className="flex justify-end"><Boton type="submit" ocupado={m.isPending}>{proveedor ? 'Guardar' : 'Crear proveedor'}</Boton></div>
     </form>
