@@ -8,11 +8,12 @@ const PESTANAS = [
   { a: '/compras/cuenta-corriente', t: 'Cuenta corriente' },
   { a: '/compras/iva', t: 'IVA compras' },
   { a: '/compras/retenciones', t: 'Retenciones practicadas' },
+  { a: '/compras/sueldos', t: 'Sueldos' },
   { a: '/compras/proveedores', t: 'Proveedores' },
   { a: '/compras/historicos', t: 'Históricos APPLYSYS' },
 ];
 
-export interface Proveedor { id: string; nombre: string; razonSocial: string | null; identificacionFiscal: string | null; condicionIva: string | null; cuentaGastoId: string | null; email: string | null; cbu: string | null; plazoPagoDias: number; sujetoRetencion: boolean; regimenGanancias: number | null; inscriptoGanancias: boolean; exclusionGananciasHasta: string | null; retencionMotivo: string | null; retencionDefinidaEl: string | null; retencionDefinidaPorNombre: string | null; notas: string | null; activo: boolean }
+export interface Proveedor { id: string; nombre: string; razonSocial: string | null; identificacionFiscal: string | null; condicionIva: string | null; cuentaGastoId: string | null; email: string | null; cbu: string | null; plazoPagoDias: number; sujetoRetencion: boolean; regimenGanancias: number | null; inscriptoGanancias: boolean; exclusionGananciasHasta: string | null; retencionMotivo: string | null; retencionDefinidaEl: string | null; retencionDefinidaPorNombre: string | null; sueldos: boolean; notas: string | null; activo: boolean }
 
 export function Compras() {
   const { sociedad } = useSesion();

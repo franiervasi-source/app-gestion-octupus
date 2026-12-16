@@ -28,6 +28,7 @@ const esquemaProveedor = z.object({
   inscriptoGanancias: z.boolean().default(true),
   exclusionGananciasHasta: fecha.optional().nullable(),
   retencionMotivo: texto,
+  sueldos: z.boolean().optional(),
   notas: texto,
   activo: z.boolean().default(true),
 });

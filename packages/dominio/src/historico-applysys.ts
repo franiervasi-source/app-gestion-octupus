@@ -86,6 +86,13 @@ export const CUENTAS_APPLYSYS = {
 
 /** Cuentas de pasivo que APPLYSYS lleva por proveedor: proveedores, tarjetas, cargas sociales, sueldos e impuestos a pagar.
  * Quedan afuera otras deudas (213x: préstamos, accionistas, provisiones), adelantos de clientes, IVA débito y retenciones a depositar. */
+/**
+ * Proveedores que APPLYSYS lleva en su propia cuenta de pasivo (sueldos, cargas sociales, retenciones de Ganancias).
+ * En sus asientos la factura es lo que se acredita en esa cuenta y el pago lo que se debita, aunque la misma
+ * factura también debite la cuenta (AFIP: pasa al proveedor las retenciones practicadas en las órdenes de pago).
+ */
+export const CUENTA_PROPIA_PROVEEDOR: Record<string, string> = { SUELDOSPQ: '21611', 'CARGAS SOCIALES PQ': '2141', 'AFIP RET GCIAS PQ': '21713' };
+const cuentaPropia = (razon: string | null | undefined) => CUENTA_PROPIA_PROVEEDOR[(razon ?? '').replace(/\s+/g, ' ').trim().toUpperCase()];
 export const esDeudaProveedor = (codigo: string) => codigo.startsWith('21') && !codigo.startsWith('213') && !['2114', '2119', '21711', '21713'].includes(codigo);
 
 export type TipoComprobanteVenta = 'FC' | 'NC' | 'ND';
@@ -222,15 +229,21 @@ export function historicosDelDiario(asientos: AsientoApplysys[]): Historicos {
     }
 
     // ── Compras ── (deuda con proveedores: 21111 y otros pasivos que APPLYSYS lleva por proveedor, como sueldos o AFIP)
-    const deuda = ls.filter((l) => esDeudaProveedor(l.cuentaCodigo));
+    const propia = cuentaPropia(a.razonSocial);
+    const esDeuda = (c: string) => esDeudaProveedor(c) || c === propia;
+    const deuda = ls.filter((l) => esDeuda(l.cuentaCodigo));
     const compC = limpiar(deuda[0]?.comprobante ?? ls.find((l) => l.comprobante)?.comprobante);
     const tipoAsiento = limpiar(deuda[0]?.tipo);
     if (deuda.length && (/^(compras|pagos|ajuste proveedor)$/i.test(tipoAsiento) || /cpra|billing|orden de pago/i.test(compC) || deuda.some((l) => l.cuentaCodigo === C.proveedores))) {
       const conceptoC = limpiar(deuda[0].concepto);
-      const neto = deuda.reduce((x, l) => x.plus(l.debe).minus(l.haber), new Decimal(0)); // debe: pago o nota de crédito
+      const esPago = /orden de pago|pago/i.test(`${compC} ${conceptoC} ${tipoAsiento}`) && !/cr[ée]dito/i.test(compC);
+      const debe = deuda.reduce((x, l) => x.plus(l.debe), new Decimal(0));
+      const haber = deuda.reduce((x, l) => x.plus(l.haber), new Decimal(0));
+      // debe: pago o nota de crédito. Con cuenta propia, la factura es solo lo acreditado y el pago solo lo debitado
+      const neto = !propia ? debe.minus(haber) : esPago ? debe : haber.gt(0) ? haber.neg() : debe;
       const numeroC = deuda.find((p) => p.numero)?.numero ?? null;
-      if (/orden de pago|pago/i.test(`${compC} ${conceptoC} ${tipoAsiento}`) && neto.gt(0) && !/cr[ée]dito/i.test(compC)) {
-        const retenciones = ls.filter((l) => !esDeudaProveedor(l.cuentaCodigo) && new Decimal(l.haber).gt(0) && /^(115|217)/.test(l.cuentaCodigo)).reduce((x, l) => x.plus(l.haber), new Decimal(0));
+      if (esPago && neto.gt(0)) {
+        const retenciones = ls.filter((l) => !esDeuda(l.cuentaCodigo) && new Decimal(l.haber).gt(0) && /^(115|217)/.test(l.cuentaCodigo)).reduce((x, l) => x.plus(l.haber), new Decimal(0));
         r.pagos.push({ fecha: a.fecha, razonSocial: a.razonSocial, numero: numeroC ? `OP-${numeroC}` : null, pagado: neto.minus(retenciones), retenciones, total: neto });
         continue;
       }
@@ -241,7 +254,8 @@ export function historicosDelDiario(asientos: AsientoApplysys[]): Historicos {
       const percepcionIibb = suma(ls, C.percepcionIibb, 'neto').abs();
       const fiscales: string[] = [C.ivaCredito, C.percepcionIva, ...C.percepcionIibb];
       const porCuenta = new Map<string, Decimal>();
-      for (const l of ls.filter((x) => !esDeudaProveedor(x.cuentaCodigo) && !fiscales.includes(x.cuentaCodigo))) porCuenta.set(l.cuentaCodigo, (porCuenta.get(l.cuentaCodigo) ?? new Decimal(0)).plus(l.debe).minus(l.haber));
+      // Con cuenta propia, lo debitado en esa cuenta dentro de la factura es parte del gasto (retenciones que pasan a AFIP)
+      for (const l of ls.filter((x) => (!esDeuda(x.cuentaCodigo) || (propia === x.cuentaCodigo && new Decimal(x.debe).gt(0) && haber.gt(0))) && !fiscales.includes(x.cuentaCodigo))) porCuenta.set(l.cuentaCodigo, (porCuenta.get(l.cuentaCodigo) ?? new Decimal(0)).plus(l.debe).minus(l.haber));
       const gastos = [...porCuenta].map(([cuentaCodigo, v]) => ({ cuentaCodigo, importe: v.abs() })).filter((g) => g.importe.gt(0));
       const netoGastos = total.minus(iva).minus(percepcionIva).minus(percepcionIibb);
       r.compras.push({

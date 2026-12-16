@@ -38,6 +38,7 @@ export const APLICACIONES: Aplicacion[] = [
   { id: 'cheques', nombre: 'Cheques', descripcion: 'Cartera, depósitos y vencimientos', ruta: '/caja/cheques', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'cobro' },
   { id: 'fondos', nombre: 'Fondos de inversión', descripcion: 'Tenencia y rendimiento', ruta: '/caja/fondos', grupo: 'Finanzas', permiso: 'caja:ver', modulo: 'caja', icono: 'grafico' },
   { id: 'compras', nombre: 'Compras y pagos', descripcion: 'Facturas recibidas y órdenes de pago', ruta: '/compras', grupo: 'Finanzas', permiso: 'compras:ver', modulo: 'compras', icono: 'carrito' },
+  { id: 'sueldos', nombre: 'Sueldos', descripcion: 'Sueldos, cargas sociales y retenciones de Ganancias', ruta: '/compras/sueldos', grupo: 'Finanzas', permiso: 'compras:ver', modulo: 'compras', icono: 'personas' },
   { id: 'impuestos', nombre: 'Retenciones sufridas', descripcion: 'Las que practicaron los clientes', ruta: '/ventas/retenciones', grupo: 'Finanzas', permiso: 'ventas:ver', modulo: 'ventas', icono: 'impuesto' },
   { id: 'proyectos', nombre: 'Proyectos y horas', descripcion: 'Contratos vs. horas entregadas y ocupación', ruta: '/proyectos', grupo: 'Operación', permiso: 'proyectos:ver', modulo: 'proyectos', icono: 'reloj' },
   { id: 'novedades', nombre: 'Novedades de sueldos', descripcion: 'Lo que necesita el estudio para liquidar', ruta: '/rrhh/novedades', grupo: 'Operación', permiso: 'rrhh:ver', modulo: 'rrhh', icono: 'factura' },
