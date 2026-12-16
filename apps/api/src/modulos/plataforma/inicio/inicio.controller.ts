@@ -8,25 +8,25 @@ import { ValidarZod } from '../../../comun/zod.pipe';
 import { auditoria, pendientes, usoAplicaciones } from '../../../db/esquema';
 
 /** Lo que el usuario hizo, en palabras: qué registro y a dónde ir para verlo. */
-const QUE: Record<string, { nombre: string; ruta: string; dato: string[]; una?: true }> = {
-  comprobantes: { nombre: 'comprobante de venta', ruta: '/ventas/comprobantes', dato: ['numero'] },
-  cobros: { nombre: 'cobro', ruta: '/ventas/cobros', dato: ['numero'] },
-  clientes: { nombre: 'cliente', ruta: '/ventas/clientes', dato: ['nombre'] },
-  facturas_compra: { nombre: 'factura de compra', una: true, ruta: '/compras', dato: ['numero'] },
-  pagos: { nombre: 'orden de pago', una: true, ruta: '/compras/pagos', dato: ['numero'] },
-  proveedores: { nombre: 'proveedor', ruta: '/compras/proveedores', dato: ['nombre'] },
-  asientos: { nombre: 'asiento', ruta: '/contabilidad', dato: ['numero', 'descripcion'] },
-  cuentas: { nombre: 'cuenta contable', una: true, ruta: '/contabilidad/plan', dato: ['codigo', 'nombre'] },
-  movimientos_tesoreria: { nombre: 'movimiento de caja', ruta: '/caja', dato: ['descripcion'] },
-  cuentas_tesoreria: { nombre: 'cuenta de caja o banco', una: true, ruta: '/caja/cuentas', dato: ['nombre'] },
-  cheques: { nombre: 'cheque', ruta: '/caja/cheques', dato: ['numero'] },
-  cuotas: { nombre: 'cuota del plan de facturación', una: true, ruta: '/ventas', dato: ['periodo'] },
-  contratos: { nombre: 'orden de compra', una: true, ruta: '/m/contratos', dato: ['numero', 'nombre'] },
-  oportunidades: { nombre: 'oportunidad', una: true, ruta: '/comercial', dato: ['nombre'] },
-  proyectos: { nombre: 'proyecto', ruta: '/proyectos', dato: ['nombre'] },
-  empleados: { nombre: 'legajo', ruta: '/rrhh', dato: ['nombre', 'apellido'] },
-  usuarios: { nombre: 'usuario', ruta: '/admin/usuarios', dato: ['nombre'] },
-  cotizaciones: { nombre: 'tipo de cambio', ruta: '/admin/tipo-cambio', dato: ['fecha'] },
+const QUE: Record<string, { nombre: string; plural: string; ruta: string; dato: string[]; una?: true }> = {
+  comprobantes: { nombre: 'comprobante de venta', plural: 'comprobantes de venta', ruta: '/ventas/comprobantes', dato: ['numero'] },
+  cobros: { nombre: 'cobro', plural: 'cobros', ruta: '/ventas/cobros', dato: ['numero'] },
+  clientes: { nombre: 'cliente', plural: 'clientes', ruta: '/ventas/clientes', dato: ['nombre'] },
+  facturas_compra: { nombre: 'factura de compra', plural: 'facturas de compra', una: true, ruta: '/compras', dato: ['numero'] },
+  pagos: { nombre: 'orden de pago', plural: 'órdenes de pago', una: true, ruta: '/compras/pagos', dato: ['numero'] },
+  proveedores: { nombre: 'proveedor', plural: 'proveedores', ruta: '/compras/proveedores', dato: ['nombre'] },
+  asientos: { nombre: 'asiento', plural: 'asientos', ruta: '/contabilidad', dato: ['numero', 'descripcion'] },
+  cuentas: { nombre: 'cuenta contable', plural: 'cuentas contables', una: true, ruta: '/contabilidad/plan', dato: ['codigo', 'nombre'] },
+  movimientos_tesoreria: { nombre: 'movimiento de caja', plural: 'movimientos de caja', ruta: '/caja', dato: ['descripcion'] },
+  cuentas_tesoreria: { nombre: 'cuenta de caja o banco', plural: 'cuentas de caja o banco', una: true, ruta: '/caja/cuentas', dato: ['nombre'] },
+  cheques: { nombre: 'cheque', plural: 'cheques', ruta: '/caja/cheques', dato: ['numero'] },
+  cuotas: { nombre: 'cuota del plan de facturación', plural: 'cuotas del plan de facturación', una: true, ruta: '/ventas', dato: ['periodo'] },
+  contratos: { nombre: 'orden de compra', plural: 'órdenes de compra', una: true, ruta: '/m/contratos', dato: ['numero', 'nombre'] },
+  oportunidades: { nombre: 'oportunidad', plural: 'oportunidades', una: true, ruta: '/comercial', dato: ['nombre'] },
+  proyectos: { nombre: 'proyecto', plural: 'proyectos', ruta: '/proyectos', dato: ['nombre'] },
+  empleados: { nombre: 'legajo', plural: 'legajos', ruta: '/rrhh', dato: ['nombre', 'apellido'] },
+  usuarios: { nombre: 'usuario', plural: 'usuarios', ruta: '/admin/usuarios', dato: ['nombre'] },
+  cotizaciones: { nombre: 'tipo de cambio', plural: 'tipos de cambio', ruta: '/admin/tipo-cambio', dato: ['fecha'] },
 };
 const VERBO: Record<string, string> = { INSERT: 'Creaste', UPDATE: 'Modificaste', DELETE: 'Borraste' };
 
@@ -64,21 +64,32 @@ export class InicioController {
       .from(auditoria)
       .where(and(eq(auditoria.usuarioId, u.id), isNotNull(auditoria.usuarioId), inArray(auditoria.tabla, Object.keys(QUE))))
       .orderBy(desc(auditoria.id))
-      .limit(40);
+      .limit(500);
     const vistos = new Set<string>();
-    const res: { fecha: Date; texto: string; detalle: string; ruta: string }[] = [];
+    const res: { fecha: Date; texto: string; detalle: string; ruta: string; clave: string; n: number }[] = [];
     for (const f of fs) {
+      const r = (f.despues ?? f.antes ?? {}) as Record<string, unknown>;
+      // Lo copiado de APPLYSYS no es algo que la persona cargó: no aparece
+      if (r.historico === true || r.origen === 'applysys') continue;
       const clave = `${f.tabla}:${f.registroId}`;
       if (vistos.has(clave)) continue; // una línea por registro: la última acción
       vistos.add(clave);
       const q = QUE[f.tabla];
-      const r = (f.despues ?? f.antes ?? {}) as Record<string, unknown>;
-      const dato = q.dato.map((k) => r[k]).filter((x) => x !== null && x !== undefined && x !== '').join(' · ');
       const verbo = f.accion === 'UPDATE' && r.anulado === true && (f.antes as Record<string, unknown> | null)?.anulado === false ? 'Anulaste' : VERBO[f.accion] ?? f.accion;
-      res.push({ fecha: f.fecha, texto: `${verbo} ${q.una ? 'una' : 'un'} ${q.nombre}`, detalle: String(dato).slice(0, 80), ruta: q.ruta });
+      // Muchos cambios iguales en el mismo minuto (una importación) van en una sola línea
+      const grupo = `${verbo}|${f.tabla}|${f.fecha.toISOString().slice(0, 16)}`;
+      const previo = res.at(-1);
+      if (previo && previo.clave === grupo) {
+        previo.n++;
+        previo.texto = `${verbo} ${previo.n} ${q.plural}`;
+        previo.detalle = '';
+        continue;
+      }
       if (res.length >= 8) break;
+      const dato = q.dato.map((k) => r[k]).filter((x) => x !== null && x !== undefined && x !== '').join(' · ');
+      res.push({ fecha: f.fecha, texto: `${verbo} ${q.una ? 'una' : 'un'} ${q.nombre}`, detalle: String(dato).slice(0, 80), ruta: q.ruta, clave: grupo, n: 1 });
     }
-    return res;
+    return res.map(({ clave: _c, n: _n, ...x }) => x);
   }
 
   @Get('pendientes')
