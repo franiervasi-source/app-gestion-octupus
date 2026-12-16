@@ -5,8 +5,8 @@
 @layer base {
   html { font-feature-settings: 'tnum' 1; -webkit-font-smoothing: antialiased; }
   body { @apply text-[15px] leading-6; }
-  h1 { @apply text-2xl font-semibold tracking-tight; }
-  h2 { @apply text-lg font-semibold; }
+  h1 { @apply font-titulo text-2xl font-bold tracking-tight; }
+  h2 { @apply font-titulo text-lg font-semibold; }
   :focus-visible { @apply outline outline-2 outline-offset-2 outline-tinta; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 }

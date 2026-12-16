@@ -39,7 +39,7 @@ export function EerrGestion() {
   const egresos = useMemo(() => (e ? e.resultado.meses.map((r, i) => r - e.ingresos.meses[i]) : []), [e]);
   const series = useMemo(
     () => (e ? [
-      { nombre: 'Ingresos', tipo: 'barra' as const, valores: e.ingresos.meses.slice(0, cols.length), color: '#2B2470' },
+      { nombre: 'Ingresos', tipo: 'barra' as const, valores: e.ingresos.meses.slice(0, cols.length), color: '#316074' },
       { nombre: 'Egresos', tipo: 'barra' as const, valores: egresos.slice(0, cols.length).map((v) => -v), color: '#B8B3DE' },
       { nombre: 'Resultado', tipo: 'linea' as const, valores: e.resultado.meses.slice(0, cols.length), color: '#1E7A4C' },
     ] : []),

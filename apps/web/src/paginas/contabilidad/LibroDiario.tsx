@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector } from '../../componentes/ui';
+import { BarraFiltros, FiltroOpciones, useFiltros } from '../../componentes/Filtros';
 import { api } from '../../lib/api';
 import { csvNumero, descargarCsv } from '../../lib/exportar';
 import { fecha, numero } from '../../lib/formato';
@@ -8,7 +9,7 @@ import { useSesion } from '../../lib/sesion';
 import { type Cuenta, hoy, primerDiaDelAnio } from './Contabilidad';
 
 interface Asiento { id: string; numero: number; fecha: string; descripcion: string; origen: string; anulado: boolean; lineas: { cuentaId: string; codigo: string; cuenta: string; debe: string; haber: string; detalle: string | null }[] }
-const ORIGEN: Record<string, string> = { manual: 'Manual', comprobante: 'Ventas', cobro: 'Cobro', factura_compra: 'Compras', pago: 'Pago', anulacion: 'Anulación' };
+const ORIGEN: Record<string, string> = { manual: 'Manual', comprobante: 'Ventas', cobro: 'Cobro', factura_compra: 'Compras', pago: 'Pago', anulacion: 'Anulación', applysys: 'APPLYSYS' };
 
 export function LibroDiario() {
   const { puede, sociedad } = useSesion();
@@ -19,12 +20,27 @@ export function LibroDiario() {
   const refrescar = () => qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('conta') });
   const pendientes = useMutation({ mutationFn: () => api<{ comprobantes: number; cobros: number }>('/contabilidad/contabilizar-pendientes', { cuerpo: {} }), onSuccess: refrescar });
   const anular = useMutation({ mutationFn: (id: string) => api(`/contabilidad/asientos/${id}/anular`, { cuerpo: {} }), onSuccess: refrescar });
-  const tot = (diario.data ?? []).reduce((a, x) => a + x.lineas.reduce((b, l) => b + Number(l.debe), 0), 0);
+  // Búsqueda como en APPLYSYS: texto libre (descripción, detalle, cuenta, número, importe), cuenta y origen
+  const b = useFiltros();
+  const [cuenta, setCuenta] = useState('');
+  const [origen, setOrigen] = useState('');
+  const cuentasUsadas = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const a of diario.data ?? []) for (const l of a.lineas) m.set(l.cuentaId, `${l.codigo} ${l.cuenta}`);
+    return [...m.entries()].sort((x, y) => x[1].localeCompare(y[1]));
+  }, [diario.data]);
+  const asientos = (diario.data ?? []).filter(
+    (a) =>
+      (!origen || a.origen === origen) &&
+      (!cuenta || a.lineas.some((l) => l.cuentaId === cuenta)) &&
+      b.pasa(null, a.numero, a.descripcion, ...a.lineas.flatMap((l) => [l.codigo, l.cuenta, l.detalle, Number(l.debe) ? `${numero(l.debe)} ${l.debe} ${l.debe.replace(".", ",")}` : null, Number(l.haber) ? `${numero(l.haber)} ${l.haber} ${l.haber.replace(".", ",")}` : null])),
+  );
+  const tot = asientos.reduce((a, x) => a + x.lineas.reduce((s, l) => s + Number(l.debe), 0), 0);
 
   const exportar = () =>
     descargarCsv(`libro-diario-${sociedad?.codigo}-${r.desde}-a-${r.hasta}.csv`, [
       ['Asiento', 'Fecha', 'Descripción', 'Código', 'Cuenta', 'Debe', 'Haber', 'Detalle'],
-      ...(diario.data ?? []).flatMap((a) => a.lineas.map((l) => [a.numero, a.fecha, a.descripcion, l.codigo, l.cuenta, csvNumero(l.debe), csvNumero(l.haber), l.detalle ?? ''])),
+      ...asientos.flatMap((a) => a.lineas.map((l) => [a.numero, a.fecha, a.descripcion, l.codigo, l.cuenta, csvNumero(l.debe), csvNumero(l.haber), l.detalle ?? ''])),
     ]);
 
   return (
@@ -43,12 +59,16 @@ export function LibroDiario() {
         <Campo etiqueta="Desde"><Entrada type="date" value={r.desde} onChange={(e) => setR({ ...r, desde: e.target.value })} /></Campo>
         <Campo etiqueta="Hasta"><Entrada type="date" value={r.hasta} onChange={(e) => setR({ ...r, hasta: e.target.value })} /></Campo>
         {puede('contabilidad:editar') && <Boton variante="texto" ocupado={pendientes.isPending} onClick={() => pendientes.mutate()}>Contabilizar comprobantes pendientes</Boton>}
-        <p className="ml-auto text-sm tabular-nums text-texto-suave">{diario.data?.length ?? 0} asientos · total debe {numero(tot)}</p>
+        <p className="ml-auto text-sm tabular-nums text-texto-suave">{asientos.length} asientos · total debe {numero(tot)}</p>
       </div>
+      <BarraFiltros f={b} sinPeriodo placeholder="Descripción, razón social, cuenta, número o importe">
+        <FiltroOpciones etiqueta="Cuenta" valor={cuenta} alCambiar={setCuenta} todas="Todas las cuentas" opciones={cuentasUsadas} />
+        <FiltroOpciones etiqueta="Origen" valor={origen} alCambiar={setOrigen} todas="Todos los orígenes" opciones={Object.entries(ORIGEN)} />
+      </BarraFiltros>
       {pendientes.data && <div className="mb-4"><Aviso tipo="ok">Se contabilizaron {pendientes.data.comprobantes} comprobantes y {pendientes.data.cobros} cobros que no tenían asiento.</Aviso></div>}
       {(anular.isError || diario.isError) && <div className="mb-4"><Aviso tipo="error">{mensajeDeError(anular.error ?? diario.error)}</Aviso></div>}
-      {!diario.data?.length ? (
-        <div className="rounded border border-dashed border-linea px-6 py-10 text-center text-texto-suave">No hay asientos en estas fechas.</div>
+      {!asientos.length ? (
+        <div className="rounded border border-dashed border-linea px-6 py-10 text-center text-texto-suave">{diario.data?.length ? 'Ningún asiento coincide con la búsqueda.' : 'No hay asientos en estas fechas.'}</div>
       ) : (
         <div className="overflow-x-auto rounded border border-linea bg-white">
           <table className="w-full text-sm">
@@ -60,7 +80,7 @@ export function LibroDiario() {
                 <th className="px-3 py-2 text-right font-medium">Haber</th>
               </tr>
             </thead>
-            {diario.data.map((a) => (
+            {asientos.map((a) => (
               <tbody key={a.id} className="border-b border-linea last:border-0">
                 <tr className="bg-tinta-50/50">
                   <td colSpan={4} className="px-3 py-1.5">

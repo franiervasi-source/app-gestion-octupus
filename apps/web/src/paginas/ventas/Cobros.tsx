@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useMemo, useState } from 'react';
 import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
+import { BarraFiltros, useFiltros } from '../../componentes/Filtros';
 import { api } from '../../lib/api';
 import { fecha, hoyIso, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
@@ -20,12 +21,15 @@ export function Cobros() {
   const [ver, setVer] = useState<Cobro | null>(null);
   const refrescar = () => qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('ventas') });
   const anular = useMutation({ mutationFn: (id: string) => api(`/ventas/cobros/${id}/anular`, { cuerpo: {} }), onSuccess: () => { refrescar(); setVer(null); } });
+  const b = useFiltros();
+  const filas = (cobros.data ?? []).filter((c) => b.pasa(c.fecha, c.cliente, c.numero, c.formaPago, c.cuenta, ...c.aplicaciones.map((a) => a.numero)));
 
   return (
     <>
       <Encabezado titulo="Cobros" descripcion="Recibos con lo que entró al banco, las retenciones que practicó el cliente y a qué facturas se aplicó." acciones={puede('ventas:editar') && <Boton onClick={() => setNuevo(true)}>Registrar cobro</Boton>} />
+      <BarraFiltros f={b} placeholder="Cliente, recibo o factura" resultado={`${filas.length} cobros · recibido $ ${numero(filas.reduce((a, c) => a + Number(c.recibido), 0))}`} />
       <Tabla
-        filas={cobros.data ?? []}
+        filas={filas}
         clave={(c) => c.id}
         alClicFila={setVer}
         vacio="No hay cobros registrados."

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
+import { BarraFiltros, FiltroOpciones, useFiltros } from '../../componentes/Filtros';
 import { api } from '../../lib/api';
 import { fecha, moneda, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
@@ -18,8 +19,9 @@ export function FacturasRecibidas() {
   const q = useQuery({ queryKey: ['compras-facturas', sociedad?.id], queryFn: () => api<FacturaCompra[]>('/compras/facturas') });
   const [nueva, setNueva] = useState(false);
   const [ver, setVer] = useState<FacturaCompra | null>(null);
-  const [f, setF] = useState({ q: '', estado: '' });
-  const filas = (q.data ?? []).filter((x) => (!f.estado || x.estado === f.estado) && (!f.q || `${x.proveedor} ${x.numero} ${x.detalle ?? ''}`.toLowerCase().includes(f.q.toLowerCase())));
+  const [f, setF] = useState({ estado: '' });
+  const b = useFiltros();
+  const filas = (q.data ?? []).filter((x) => (!f.estado || x.estado === f.estado) && b.pasa(x.fecha, x.proveedor, x.numero, x.detalle));
   const aPagar = (q.data ?? []).filter((x) => x.estado === 'a_cobrar' || x.estado === 'vencida' || x.estado === 'saldo_pendiente').reduce((a, x) => a + Number(x.saldo ?? 0), 0);
   const vencido = (q.data ?? []).filter((x) => x.estado === 'vencida').reduce((a, x) => a + Number(x.saldo ?? 0), 0);
   const refrescar = () => qc.invalidateQueries({ predicate: (x) => String(x.queryKey[0]).startsWith('compras') || String(x.queryKey[0]).startsWith('conta') });
@@ -31,10 +33,9 @@ export function FacturasRecibidas() {
         <div className="rounded-lg border border-linea bg-white px-4 py-3"><dt className="text-xs text-texto-suave">A pagar</dt><dd className="text-xl font-semibold tabular-nums">$ {numero(aPagar, 0)}</dd></div>
         <div className="rounded-lg border border-linea bg-white px-4 py-3"><dt className="text-xs text-texto-suave">Vencido</dt><dd className={`text-xl font-semibold tabular-nums ${vencido > 0 ? 'text-negativo' : ''}`}>$ {numero(vencido, 0)}</dd></div>
       </dl>
-      <div className="mb-3 flex flex-wrap gap-3">
-        <div className="w-64"><Campo etiqueta="Buscar"><Entrada value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Proveedor, número o detalle" /></Campo></div>
-        <div className="w-48"><Campo etiqueta="Estado"><Selector value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value })}><option value="">Todos</option><option value="a_cobrar">A pagar</option><option value="vencida">Vencida</option><option value="saldo_pendiente">Pago parcial</option><option value="saldada">Pagada</option></Selector></Campo></div>
-      </div>
+      <BarraFiltros f={b} placeholder="Proveedor, número o detalle" resultado={`${filas.length} facturas`}>
+        <FiltroOpciones etiqueta="Estado" valor={f.estado} alCambiar={(v) => setF({ ...f, estado: v })} todas="Todos los estados" opciones={[['a_cobrar', 'A pagar'], ['vencida', 'Vencida'], ['saldo_pendiente', 'Pago parcial'], ['saldada', 'Pagada']]} />
+      </BarraFiltros>
       <Tabla
         filas={filas}
         clave={(x) => x.id}

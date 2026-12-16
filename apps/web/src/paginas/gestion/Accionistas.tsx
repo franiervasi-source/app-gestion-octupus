@@ -31,7 +31,7 @@ export function Accionistas() {
   const r = q.data;
   const n = r ? Math.max(1, Math.max(...r.ingresos.meses.map((v, i) => (v ? i + 1 : 0)), ...r.resultado.meses.map((v, i) => (v ? i + 1 : 0)))) : 12;
   const series = useMemo(() => (r ? [
-    { nombre: 'Ingresos', tipo: 'barra' as const, valores: r.ingresos.meses.slice(0, n), color: '#2B2470' },
+    { nombre: 'Ingresos', tipo: 'barra' as const, valores: r.ingresos.meses.slice(0, n), color: '#316074' },
     { nombre: 'Resultado', tipo: 'barra' as const, valores: r.resultado.meses.slice(0, n), color: '#1E7A4C' },
   ] : []), [r, n]);
   const tcHoy = r?.tipoCambio?.filter(Boolean).at(-1) ?? null;

@@ -180,3 +180,14 @@ Juan Ignacio pidió ver lo mismo en la app y en APPLYSYS: libro diario desde el 
 
 ## Históricos de APPLYSYS
 - En Ventas y en Compras hay una pestaña "Históricos APPLYSYS" con las facturas emitidas y los recibos, y con las facturas de compra y las órdenes de pago copiadas de APPLYSYS. Los saldos al 31/12/2025 no se listan ahí (están en la cuenta corriente).
+
+## Inicio de cada usuario
+- El menú lateral muestra los módulos agrupados como en el inicio anterior, solo los que el usuario puede ver.
+- "Tus módulos": quien no ve todo, ve todos los suyos. Quien ve todos, ve los 8 que más usa (cada entrada a una pantalla suma una visita); "Ver todos los módulos" muestra el catálogo completo.
+- "Pendientes": cada usuario anota lo que tiene que hacer, con prioridad (alta, media, baja) y fecha opcional, y lo marca como hecho. Son personales: nadie más los ve.
+- "Lo último que hiciste": las últimas 8 cosas que el usuario creó, modificó, anuló o borró, sacadas de la auditoría, con el enlace a la pantalla.
+- Colores y tipografía de octupus.com: azul petróleo #316074, azul noche #021E31, celeste #4DA3D9; títulos en Montserrat.
+
+## Filtros de búsqueda
+- Las listas (comprobantes, cobros, facturas recibidas, órdenes de pago, históricos) y el libro diario tienen la misma barra: texto libre (cada palabra tiene que aparecer, sin importar tildes ni mayúsculas), período (este mes, mes anterior, este año, entre fechas) y los filtros propios (tipo, estado, cuenta, origen).
+- En el libro diario el texto busca en la descripción (incluida la razón social de APPLYSYS), el detalle, la cuenta, el número y el importe, escrito con o sin puntos.

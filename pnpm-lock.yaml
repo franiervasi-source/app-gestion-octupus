@@ -116,6 +116,9 @@ importers:
       '@fontsource/ibm-plex-sans':
         specifier: 5.1.0
         version: 5.1.0
+      '@fontsource/montserrat':
+        specifier: 5.1.0
+        version: 5.1.0
       '@tanstack/react-query':
         specifier: 5.62.7
         version: 5.62.7(react@18.3.1)
@@ -962,6 +965,9 @@ packages:
 
   '@fontsource/ibm-plex-sans@5.1.0':
     resolution: {integrity: sha512-v2aFHGh33ogG+At6dVNUCX6vWlNAhQ6STWj5WrBKPxVWX1SsAnHNq8sXQBa7WHEt29Irmozuk7GTp6GzFlpwdQ==}
+
+  '@fontsource/montserrat@5.1.0':
+    resolution: {integrity: sha512-HB4+rWP9Y8g6T9RGRVJk2SvAJtx2eBAXuivvPOqQdD806/9WESUfucfH9LqFj3bGgdhNCfh0Rv0NGuwEmBLRiw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -3895,6 +3901,8 @@ snapshots:
     optional: true
 
   '@fontsource/ibm-plex-sans@5.1.0': {}
+
+  '@fontsource/montserrat@5.1.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

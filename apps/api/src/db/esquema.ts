@@ -1071,3 +1071,33 @@ export const erpImportaciones = pgTable('erp_importaciones', {
   totalHaber: numeric('total_haber', { precision: 18, scale: 2 }),
   ...trazabilidad,
 });
+
+// ───────────────────────── Inicio personal ─────────────────────────
+
+/** Pendientes que cada usuario anota para sí mismo, con prioridad. */
+export const pendientes = pgTable(
+  'pendientes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    usuarioId: uuid('usuario_id').notNull().references(() => usuarios.id),
+    texto: text('texto').notNull(),
+    prioridad: text('prioridad').notNull().default('media'), // alta, media, baja
+    vence: date('vence'),
+    hecho: boolean('hecho').notNull().default(false),
+    hechoEl: ts('hecho_el'),
+    ...trazabilidad,
+  },
+  (t) => [index('pendientes_usuario').on(t.usuarioId)],
+);
+
+/** Cuántas veces entró cada usuario a cada pantalla, para mostrarle primero las que más usa. */
+export const usoAplicaciones = pgTable(
+  'uso_aplicaciones',
+  {
+    usuarioId: uuid('usuario_id').notNull().references(() => usuarios.id),
+    aplicacion: text('aplicacion').notNull(),
+    visitas: integer('visitas').notNull().default(0),
+    ultimaVez: ts('ultima_vez').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('uso_aplicaciones_usuario_app').on(t.usuarioId, t.aplicacion)],
+);

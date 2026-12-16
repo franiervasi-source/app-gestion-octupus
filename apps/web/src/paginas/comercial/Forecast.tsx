@@ -23,7 +23,7 @@ export function Forecast() {
       actual
         ? [
             { nombre: 'Total si se ganan todas', tipo: 'barra' as const, valores: actual.meses.map((m) => Number(m.total)), color: '#B8B3DE' },
-            { nombre: 'Ponderado por probabilidad', tipo: 'barra' as const, valores: actual.meses.map((m) => Number(m.ponderado)), color: '#2B2470' },
+            { nombre: 'Ponderado por probabilidad', tipo: 'barra' as const, valores: actual.meses.map((m) => Number(m.ponderado)), color: '#316074' },
           ]
         : [],
     [actual],
