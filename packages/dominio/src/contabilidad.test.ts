@@ -67,4 +67,9 @@ describe('compras', () => {
     expect(validarAsiento(l)).toEqual([]);
     expect(l.map((x) => x.cuentaId)).toEqual(['PROV', 'BBVA', 'SICORE']);
   });
+  it('orden de pago con varias formas de pago: acredita cada cuenta por lo que salió de ella', () => {
+    const l = asientoDePago({ pagado: 1000, retGanancias: 0, retIva: 0, retIibb: 0, retSuss: 0, numero: 'OP-2', proveedor: 'X', medios: [{ cuentaBancoId: 'BBVA', importe: 600 }, { cuentaBancoId: 'CAJA', importe: 150 }, { cuentaBancoId: 'BBVA', importe: 250 }] }, M);
+    expect(validarAsiento(l)).toEqual([]);
+    expect(l.map((x) => [x.cuentaId, x.haber])).toEqual([['PROV', '0'], ['BBVA', '850.00'], ['CAJA', '150.00']]);
+  });
 });

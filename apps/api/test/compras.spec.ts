@@ -169,3 +169,42 @@ describe('factura de compra con varias líneas, como en APPLYSYS', () => {
   });
 });
 
+
+describe('orden de pago como en APPLYSYS', () => {
+  it('marca si al proveedor se le retiene, con motivo, quién y cuándo', async () => {
+    const p = await S(a.post('/api/compras/proveedores', { nombre: 'APPLYSYS PQ', identificacionFiscal: '30-71111111-5' }));
+    expect((await S(a.post(`/api/compras/proveedores/${p.body.id}/retencion`, { sujetoRetencion: false, motivo: '' }))).status).toBe(400);
+    const r = await S(a.post(`/api/compras/proveedores/${p.body.id}/retencion`, { sujetoRetencion: false, motivo: 'Monotributista, no corresponde retener' }));
+    expect(r.status).toBe(201);
+    const l = (await S(a.get('/api/compras/proveedores'))).body.find((x: { id: string }) => x.id === p.body.id);
+    expect(l).toMatchObject({ sujetoRetencion: false, retencionMotivo: 'Monotributista, no corresponde retener', retencionDefinidaPorNombre: expect.any(String) });
+    expect(l.retencionDefinidaEl).toBeTruthy();
+    const calc = await S(a.post('/api/compras/pagos/calcular-retencion', { proveedorId: p.body.id, fecha: hoy, aplicaciones: [] }));
+    expect(calc.body.aplica).toBe(false);
+  });
+
+  it('varias formas de pago: lo pagado es la suma y cada cuenta se acredita por lo suyo', async () => {
+    const cajas = ((await S(a.get('/api/caja/cuentas'))).body as { id: string; nombre: string; tipo: string; moneda: string }[]).filter((c) => c.tipo !== 'inversion' && c.moneda === 'ARS');
+    const prov = (await S(a.post('/api/compras/proveedores', { nombre: 'Proveedor OP mixta' }))).body.id;
+    const f = (await S(a.post('/api/compras/facturas', { proveedorId: prov, tipo: 'FC', letra: 'A', numero: '0001-00000077', fecha: hoy, neto: 1000, iva: 210 }))).body;
+    const r = await S(a.post('/api/compras/pagos', {
+      proveedorId: prov,
+      fecha: hoy,
+      pagado: 0,
+      aplicaciones: [{ facturaCompraId: f.id, importe: 1210 }],
+      medios: [
+        { forma: 'transferencia', cuentaTesoreriaId: cajas[0].id, importe: 1000, comentario: 'Orden de pago a proveedor' },
+        { forma: 'efectivo', cuentaTesoreriaId: cajas[1].id, importe: 210 },
+      ],
+    }));
+    expect(r.status).toBe(201);
+    expect(r.body.pagado).toBe('1210.00');
+    const pg = (await S(a.get('/api/compras/pagos'))).body.find((x: { id: string }) => x.id === r.body.id);
+    expect(pg.medios.map((m: { forma: string; importe: string; cuenta: string }) => [m.forma, m.importe, m.cuenta])).toEqual([['transferencia', '1000.00', cajas[0].nombre], ['efectivo', '210.00', cajas[1].nombre]]);
+    const d = await S(a.get('/api/contabilidad/diario'));
+    const ult = d.body.at(-1);
+    expect(ult.origen).toBe('pago');
+    expect(ult.lineas.length).toBe(3);
+    expect(ult.lineas.slice(1).map((l: { haber: string }) => l.haber)).toEqual(['1000.00', '210.00']);
+  });
+});

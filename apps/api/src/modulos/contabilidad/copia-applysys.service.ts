@@ -21,6 +21,7 @@ import {
   facturasCompraLineas,
   pagos,
   pagosAplicaciones,
+  pagosMedios,
   proveedores,
   servicios,
 } from '../../db/esquema';
@@ -206,6 +207,7 @@ export class CopiaApplysysService {
     const fcs = (await tx.select({ id: facturasCompra.id }).from(facturasCompra).where(and(eq(facturasCompra.sociedadId, sociedadId), eq(facturasCompra.historico, true)))).map((c) => c.id);
     const pgs = (await tx.select({ id: pagos.id }).from(pagos).where(and(eq(pagos.sociedadId, sociedadId), eq(pagos.historico, true)))).map((c) => c.id);
     if (pgs.length) await tx.delete(pagosAplicaciones).where(inArray(pagosAplicaciones.pagoId, pgs));
+    if (pgs.length) await tx.delete(pagosMedios).where(inArray(pagosMedios.pagoId, pgs));
     if (fcs.length) {
       await tx.delete(pagosAplicaciones).where(inArray(pagosAplicaciones.facturaCompraId, fcs));
       await tx.delete(facturasCompraLineas).where(inArray(facturasCompraLineas.facturaId, fcs));

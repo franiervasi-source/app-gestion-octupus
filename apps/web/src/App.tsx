@@ -1,3 +1,4 @@
+import { HistoricosCompras, HistoricosVentas } from './paginas/Historicos';
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Estructura } from './componentes/Estructura';
@@ -74,6 +75,7 @@ export function App() {
         <Route path="compras" element={<Compras />}>
           <Route index element={<FacturasRecibidas />} />
           <Route path="pagos" element={<Pagos />} />
+          <Route path="historicos" element={<HistoricosCompras />} />
           <Route path="cuenta-corriente" element={<CuentaCorrienteProveedor />} />
           <Route path="iva" element={<IvaCompras />} />
           <Route path="retenciones" element={<RetencionesPracticadas />} />
@@ -118,6 +120,7 @@ export function App() {
           <Route index element={<PlanFacturacion />} />
           <Route path="comprobantes" element={<Comprobantes />} />
           <Route path="cobros" element={<Cobros />} />
+          <Route path="historicos" element={<HistoricosVentas />} />
           <Route path="cuenta-corriente" element={<CuentaCorriente />} />
           <Route path="proyectada" element={<Proyectada />} />
           <Route path="retenciones" element={<Retenciones />} />

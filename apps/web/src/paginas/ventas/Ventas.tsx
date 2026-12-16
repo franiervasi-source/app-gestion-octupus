@@ -8,6 +8,7 @@ const PESTANAS = [
   { a: '/ventas/proyectada', t: 'Cobranza proyectada' },
   { a: '/ventas/retenciones', t: 'Retenciones sufridas' },
   { a: '/ventas/clientes', t: 'Clientes' },
+  { a: '/ventas/historicos', t: 'Históricos APPLYSYS' },
 ];
 
 /** Marco del módulo de ventas: pestañas para moverse entre sus pantallas. */

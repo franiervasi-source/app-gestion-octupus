@@ -171,3 +171,12 @@ Juan Ignacio pidió ver lo mismo en la app y en APPLYSYS: libro diario desde el 
 - **Saldos al 31/12/2025:** APPLYSYS los trae consolidados en la apertura. Clientes: el "Saldo Anterior" del Resumen de Cuenta de cada cliente al 01/01/2026 (Claro $ 14.672.871,40, Redoo $ 13.352.740,21, Urbano $ 18.216.694,60; suman la apertura de Deudores por Ventas). Proveedores: se calcula para que cada cuenta corriente termine igual que "Comprobantes a Pagar" de APPLYSYS.
 - **Aplicación de cobros y pagos:** por antigüedad (la factura más vieja primero), descontando antes las notas de crédito.
 - La copia se puede repetir hasta el pase (reemplaza la anterior). Deja de poder hacerse cuando la contabilidad de la app tiene asientos propios.
+
+## Órdenes de pago (como en APPLYSYS)
+- Una orden de pago puede tener varias formas de pago: transferencias, cheques propios, cheques de terceros y efectivo. Cada una sale de una cuenta de tesorería, con su importe y fecha de acreditación. Lo pagado es la suma de las formas de pago, y el asiento acredita cada cuenta por lo que salió de ella.
+- El botón "Agregar total" completa lo que falta para cubrir los comprobantes elegidos menos las retenciones (en APPLYSYS se hacía dejando el importe en 0). El comentario por defecto es "Orden de pago a proveedor".
+- La orden se graba solo con diferencia cero (a aplicar = retenciones + pagado). Sin comprobantes elegidos queda como pago a cuenta.
+- Si al proveedor se le retiene o no se marca una vez, con el motivo, desde la misma orden o desde la ficha del proveedor. Queda quién lo decidió y cuándo, y todos lo ven en las órdenes siguientes. Los proveedores que nadie definió aparecen avisados.
+
+## Históricos de APPLYSYS
+- En Ventas y en Compras hay una pestaña "Históricos APPLYSYS" con las facturas emitidas y los recibos, y con las facturas de compra y las órdenes de pago copiadas de APPLYSYS. Los saldos al 31/12/2025 no se listan ahí (están en la cuenta corriente).

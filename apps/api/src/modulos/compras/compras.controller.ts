@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, tienePermiso, Usuario, type UsuarioSesion } from '../../comun/decoradores';
 import { ValidarZod } from '../../comun/zod.pipe';
-import { cuentas, cuentasTesoreria, facturasCompra, facturasCompraLineas, facturasCompraPercepciones, pagos, pagosAplicaciones, proveedores, regimenesGanancias, sociedades } from '../../db/esquema';
+import { cuentas, cuentasTesoreria, facturasCompra, facturasCompraLineas, facturasCompraPercepciones, pagos, pagosAplicaciones, pagosMedios, proveedores, regimenesGanancias, sociedades, usuarios } from '../../db/esquema';
 import { ComprasService } from './compras.service';
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
@@ -27,6 +27,7 @@ const esquemaProveedor = z.object({
   regimenGanancias: z.coerce.number().int().optional().nullable(),
   inscriptoGanancias: z.boolean().default(true),
   exclusionGananciasHasta: fecha.optional().nullable(),
+  retencionMotivo: texto,
   notas: texto,
   activo: z.boolean().default(true),
 });
@@ -86,6 +87,19 @@ const esquemaPago = z.object({
   retSuss: importe.nonnegative().default(0),
   observaciones: texto,
   aplicaciones: z.array(z.object({ facturaCompraId: z.string().uuid(), importe: importe.positive() })).default([]),
+  /** Formas de pago, como en APPLYSYS. Si vienen, lo pagado es su suma. */
+  medios: z
+    .array(
+      z.object({
+        forma: z.enum(['transferencia', 'cheque_propio', 'cheque_tercero', 'efectivo']),
+        cuentaTesoreriaId: z.string().uuid(),
+        importe: importe.positive(),
+        acreditacion: fecha.optional().nullable(),
+        numeroCheque: texto,
+        comentario: texto,
+      }),
+    )
+    .default([]),
 });
 const s2 = (n: number) => new Decimal(n).toFixed(2);
 
@@ -112,8 +126,25 @@ export class ComprasController {
   // ── Proveedores ──
   @Get('proveedores')
   @RequierePermiso('compras:ver')
-  listarProveedores(@Usuario() u: UsuarioSesion, @SociedadElegida() soc?: string) {
-    return this.dbs.db.select().from(proveedores).where(eq(proveedores.sociedadId, this.sociedad(u, soc, 'compras:ver')));
+  async listarProveedores(@Usuario() u: UsuarioSesion, @SociedadElegida() soc?: string) {
+    const fs = await this.dbs.db.select({ p: proveedores, quien: usuarios.nombre }).from(proveedores).leftJoin(usuarios, eq(usuarios.id, proveedores.retencionDefinidaPor)).where(eq(proveedores.sociedadId, this.sociedad(u, soc, 'compras:ver')));
+    return fs.map((f) => ({ ...f.p, retencionDefinidaPorNombre: f.quien }));
+  }
+
+  /**
+   * Marca si al proveedor se le retiene o no al pagarle, con el motivo. Queda quién y cuándo lo decidió,
+   * y todos lo ven al armar las próximas órdenes de pago.
+   */
+  @Post('proveedores/:id/retencion')
+  @RequierePermiso('compras:editar')
+  async definirRetencion(@Usuario() u: UsuarioSesion, @Ip() ip: string, @Param('id', ParseUUIDPipe) id: string, @Body(new ValidarZod(z.object({ sujetoRetencion: z.boolean(), motivo: z.string().trim().min(3, 'Escribí por qué'), regimenGanancias: z.coerce.number().int().optional().nullable() }))) b: { sujetoRetencion: boolean; motivo: string; regimenGanancias?: number | null }) {
+    const [p] = await this.dbs.db.select().from(proveedores).where(eq(proveedores.id, id));
+    if (!p) throw new NotFoundException('Proveedor inexistente');
+    this.sociedad(u, p.sociedadId, 'compras:editar');
+    const regimen = b.sujetoRetencion ? (b.regimenGanancias ?? p.regimenGanancias) : p.regimenGanancias;
+    if (b.sujetoRetencion && !regimen) throw new BadRequestException('Para retenerle indicá el concepto de la RG 830 (por ejemplo 94 servicios)');
+    const [r] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(proveedores).set({ sujetoRetencion: b.sujetoRetencion, regimenGanancias: regimen, retencionMotivo: b.motivo, retencionDefinidaPor: u.id, retencionDefinidaEl: new Date() }).where(eq(proveedores.id, id)).returning());
+    return { ...r, retencionDefinidaPorNombre: u.nombre };
   }
 
   @Post('proveedores')
@@ -132,7 +163,9 @@ export class ComprasController {
     if (!p) throw new NotFoundException('Proveedor inexistente');
     this.sociedad(u, p.sociedadId, 'compras:editar');
     await this.cuentaGastoValida(p.sociedadId, b.cuentaGastoId);
-    const [r] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(proveedores).set({ ...b, ...(b.email !== undefined ? { email: b.email || null } : {}) }).where(eq(proveedores.id, id)).returning());
+    const cambiaRetencion = (b.sujetoRetencion !== undefined && b.sujetoRetencion !== p.sujetoRetencion) || (b.retencionMotivo !== undefined && (b.retencionMotivo || null) !== p.retencionMotivo);
+    const definida = cambiaRetencion ? { retencionDefinidaPor: u.id, retencionDefinidaEl: new Date() } : {};
+    const [r] = await this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => tx.update(proveedores).set({ ...b, ...definida, ...(b.email !== undefined ? { email: b.email || null } : {}) }).where(eq(proveedores.id, id)).returning());
     return r;
   }
 
@@ -285,7 +318,15 @@ export class ComprasController {
     const f = await this.compras.foto(this.sociedad(u, soc, 'compras:ver'));
     const prov = new Map(f.proveedores.map((p) => [p.id, p.nombre]));
     const num = new Map(f.facturas.map((x) => [x.id, x.numero]));
-    return f.pagos.map((p) => ({ ...p, proveedor: prov.get(p.proveedorId) ?? '', aplicaciones: f.aplicaciones.filter((a) => a.pagoId === p.id).map((a) => ({ facturaCompraId: a.facturaCompraId, numero: num.get(a.facturaCompraId), importe: a.importe })) })).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const ms = f.pagos.length ? await this.dbs.db.select({ m: pagosMedios, cuenta: cuentasTesoreria.nombre }).from(pagosMedios).innerJoin(cuentasTesoreria, eq(cuentasTesoreria.id, pagosMedios.cuentaTesoreriaId)).where(inArray(pagosMedios.pagoId, f.pagos.map((p) => p.id))) : [];
+    return f.pagos
+      .map((p) => ({
+        ...p,
+        proveedor: prov.get(p.proveedorId) ?? '',
+        aplicaciones: f.aplicaciones.filter((a) => a.pagoId === p.id).map((a) => ({ facturaCompraId: a.facturaCompraId, numero: num.get(a.facturaCompraId), importe: a.importe })),
+        medios: ms.filter((x) => x.m.pagoId === p.id).map((x) => ({ ...x.m, cuenta: x.cuenta })),
+      }))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha));
   }
 
   @Post('pagos')
@@ -299,9 +340,16 @@ export class ComprasController {
       const [ult] = await this.dbs.db.select({ n: sql<number>`coalesce(max((substring(${pagos.numero} from '^OP-(\\d+)$'))::int), 0)` }).from(pagos).where(eq(pagos.sociedadId, s));
       b.numero = `OP-${String(Number(ult.n) + 1).padStart(8, '0')}`;
     }
-    if (b.cuentaTesoreriaId) {
-      const [c] = await this.dbs.db.select().from(cuentasTesoreria).where(eq(cuentasTesoreria.id, b.cuentaTesoreriaId));
-      if (!c || c.sociedadId !== s) throw new BadRequestException('La cuenta de pago no es de esta sociedad');
+    // Formas de pago: si no vienen, lo pagado sale todo de la cuenta elegida como una transferencia
+    if (!b.medios.length && b.cuentaTesoreriaId && b.pagado > 0) b.medios = [{ forma: 'transferencia', cuentaTesoreriaId: b.cuentaTesoreriaId, importe: b.pagado, acreditacion: b.fecha, comentario: 'Orden de pago a proveedor' }];
+    if (b.medios.length) {
+      b.pagado = b.medios.reduce((a, x) => a.plus(x.importe), new Decimal(0)).toDecimalPlaces(2).toNumber();
+      b.cuentaTesoreriaId = b.medios[0].cuentaTesoreriaId;
+    }
+    const ids = [...new Set(b.medios.map((x) => x.cuentaTesoreriaId))];
+    if (ids.length) {
+      const cs = await this.dbs.db.select().from(cuentasTesoreria).where(inArray(cuentasTesoreria.id, ids));
+      if (cs.length !== ids.length || cs.some((c) => c.sociedadId !== s)) throw new BadRequestException('Cada forma de pago sale de una cuenta de esta sociedad');
     }
     const total = new Decimal(b.pagado).plus(b.retGanancias).plus(b.retIva).plus(b.retIibb).plus(b.retSuss);
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
@@ -311,12 +359,13 @@ export class ComprasController {
         const aplicado = b.aplicaciones.reduce((a, x) => a.plus(x.importe), new Decimal(0));
         if (aplicado.minus(total).gt(0.01)) throw new BadRequestException(`Se aplican ${aplicado.toFixed(2)} pero el pago cancela ${total.toFixed(2)} (pagado + retenciones)`);
       }
-      const { aplicaciones, ...d } = b;
+      const { aplicaciones, medios, ...d } = b;
       // Se guarda con qué régimen y base se calculó Ganancias (para el certificado de retención y SICORE)
       const calc = await this.compras.calcularRetencion(tx, b.proveedorId, b.fecha, aplicaciones);
       const ganancias = calc.aplica ? { regimenGanancias: calc.regimen.codigo, baseGanancias: calc.base, calculoGanancias: calc } : {};
       const [pg] = await tx.insert(pagos).values({ ...d, ...ganancias, sociedadId: s, pagado: s2(d.pagado), retGanancias: s2(d.retGanancias), retIva: s2(d.retIva), retIibb: s2(d.retIibb), retSuss: s2(d.retSuss) }).returning();
       for (const a of aplicaciones) await tx.insert(pagosAplicaciones).values({ pagoId: pg.id, facturaCompraId: a.facturaCompraId, importe: s2(a.importe) });
+      for (const x of medios) await tx.insert(pagosMedios).values({ ...x, pagoId: pg.id, importe: s2(x.importe), acreditacion: x.acreditacion ?? b.fecha });
       await this.compras.contabilizarPago(tx, pg.id);
       return pg;
     });
