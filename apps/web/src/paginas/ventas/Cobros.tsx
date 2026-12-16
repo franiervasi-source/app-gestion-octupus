@@ -7,7 +7,7 @@ import { useSesion } from '../../lib/sesion';
 import type { CuentaTesoreria } from '../../lib/caja';
 import { type Cliente, ESTADO_FACTURA, type EstadoFactura } from '../../lib/ventas';
 
-interface Cobro { id: string; clienteId: string; cliente: string; numero: string | null; fecha: string; formaPago: string; cuenta: string | null; recibido: string; retIva: string; retGanancias: string; retSuss: string; retIibb: string; anulado: boolean; aplicaciones: { comprobanteId: string; numero: string; importe: string }[] }
+interface Cobro { id: string; clienteId: string; cliente: string; numero: string | null; fecha: string; formaPago: string; cuenta: string | null; recibido: string; retIva: string; retGanancias: string; retSuss: string; retIibb: string; historico: boolean; anulado: boolean; aplicaciones: { comprobanteId: string; numero: string; importe: string }[] }
 interface CuentaCorriente { facturasAbiertas: { id: string; numero: string; fecha: string; vencimiento: string | null; saldo: string; estado: EstadoFactura; moneda: string; pendienteMoneda: string }[] }
 
 const retenciones = (c: Cobro) => Number(c.retIva) + Number(c.retGanancias) + Number(c.retSuss) + Number(c.retIibb);
@@ -31,7 +31,7 @@ export function Cobros() {
         vacio="No hay cobros registrados."
         columnas={[
           { titulo: 'Fecha', celda: (c) => fecha(c.fecha) },
-          { titulo: 'Recibo', celda: (c) => <>{c.numero}{c.anulado && <span className="ml-2"><Insignia>Anulado</Insignia></span>}</> },
+          { titulo: 'Recibo', celda: (c) => <>{c.numero}{c.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}{c.anulado && <span className="ml-2"><Insignia>Anulado</Insignia></span>}</> },
           { titulo: 'Cliente', celda: (c) => c.cliente },
           { titulo: 'Forma', celda: (c) => c.formaPago },
           { titulo: 'Recibido', numerica: true, celda: (c) => numero(c.recibido) },
@@ -55,7 +55,7 @@ export function Cobros() {
             <ul className="divide-y divide-linea rounded border border-linea">
               {ver.aplicaciones.map((a) => <li key={a.comprobanteId} className="flex justify-between px-3 py-1.5"><span>{a.numero}</span><span className="tabular-nums">{numero(a.importe)}</span></li>)}
             </ul>
-            {puede('ventas:aprobar') && !ver.anulado && <div className="flex justify-end"><Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular cobro</Boton></div>}
+            {puede('ventas:aprobar') && !ver.anulado && !ver.historico && <div className="flex justify-end"><Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular cobro</Boton></div>}
           </div>
         )}
       </Dialogo>

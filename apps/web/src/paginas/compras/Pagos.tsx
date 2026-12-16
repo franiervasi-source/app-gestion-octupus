@@ -7,7 +7,7 @@ import { fecha, hoyIso, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
 import type { Proveedor } from './Compras';
 
-interface Pago { id: string; proveedor: string; numero: string | null; fecha: string; pagado: string; retGanancias: string; retIva: string; retIibb: string; retSuss: string; anulado: boolean; aplicaciones: { facturaCompraId: string; numero: string; importe: string }[] }
+interface Pago { id: string; proveedor: string; numero: string | null; fecha: string; pagado: string; retGanancias: string; retIva: string; retIibb: string; retSuss: string; historico: boolean; anulado: boolean; aplicaciones: { facturaCompraId: string; numero: string; importe: string }[] }
 interface Abierta { id: string; numero: string; fecha: string; vencimiento: string | null; saldo: string }
 const ret = (p: Pago) => Number(p.retGanancias) + Number(p.retIva) + Number(p.retIibb) + Number(p.retSuss);
 
@@ -29,7 +29,7 @@ export function Pagos() {
         vacio="No hay pagos registrados."
         columnas={[
           { titulo: 'Fecha', celda: (p) => fecha(p.fecha) },
-          { titulo: 'Orden', celda: (p) => <>{p.numero}{p.anulado && <span className="ml-2"><Insignia>Anulado</Insignia></span>}</> },
+          { titulo: 'Orden', celda: (p) => <>{p.numero}{p.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}{p.anulado && <span className="ml-2"><Insignia>Anulado</Insignia></span>}</> },
           { titulo: 'Proveedor', celda: (p) => p.proveedor },
           { titulo: 'Pagado', numerica: true, celda: (p) => numero(p.pagado) },
           { titulo: 'Retenciones', numerica: true, celda: (p) => (ret(p) ? numero(ret(p)) : '') },
@@ -45,7 +45,7 @@ export function Pagos() {
             {anular.isError && <Aviso tipo="error">{mensajeDeError(anular.error)}</Aviso>}
             <p>Pagado {numero(ver.pagado)} · Ganancias {numero(ver.retGanancias)} · IVA {numero(ver.retIva)} · IIBB {numero(ver.retIibb)} · SUSS {numero(ver.retSuss)}</p>
             <ul className="divide-y divide-linea rounded border border-linea">{ver.aplicaciones.map((a) => <li key={a.facturaCompraId} className="flex justify-between px-3 py-1.5"><span>{a.numero}</span><span className="tabular-nums">{numero(a.importe)}</span></li>)}</ul>
-            {puede('compras:aprobar') && !ver.anulado && <div className="flex justify-end"><Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular pago</Boton></div>}
+            {puede('compras:aprobar') && !ver.anulado && !ver.historico && <div className="flex justify-end"><Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular pago</Boton></div>}
           </div>
         )}
       </Dialogo>

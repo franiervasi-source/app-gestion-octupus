@@ -35,3 +35,9 @@ Mientras no se delegue el dominio, la app responde en direcciones provisorias de
 - Mientras el dominio no esté verificado, los mails salen desde la dirección de avisos (`/octupus/<entorno>/MAIL_FROM`), que se verifica con el link que manda AWS. SES arranca en modo prueba: solo manda a direcciones o dominios verificados. Para mandar a correos de otros dominios (por ejemplo, el estudio contable) hay que pedir la salida del modo prueba en la consola de SES.
 - La app usa las credenciales temporales del servidor (`/root/.aws/credentials`, renovadas por Systems Manager), copiadas cada 10 minutos a `/opt/octupus/aws/credentials` para el usuario de la app.
 - Si el envío falla, nadie con código por email puede ingresar. Para destrabar a un administrador: Systems Manager → Run command en el principal → `docker compose exec -T db psql -U octupus -c "update usuarios set segundo_factor='totp', mfa_activo=false where email='...'"`; en el próximo ingreso da de alta la app autenticadora.
+
+## Copia de 2026 desde APPLYSYS (hasta el pase)
+1. Traer el libro diario de APPLYSYS a Datos del ERP (Excel o, para pocos días, leído de Impuestos y Contabilidad → Contabilidad General → Libro Diario). La importación reemplaza el rango de fechas.
+2. Leer en APPLYSYS → Compras → Proveedor → Comprobante a Pagar lo que se debe hoy a cada proveedor.
+3. `POST /api/contabilidad/copiar-applysys` (permiso contabilidad:aprobar, sociedad Pizquiz) con `plan` (Plan de Cuentas de APPLYSYS), `saldosIniciales.clientes` (Saldo Anterior al 01/01/2026 de cada cliente) y `aPagarHoy`.
+4. Verificar: sumas y saldos contra el diario de APPLYSYS, saldo de cada cliente contra su Resumen de Cuenta y de cada proveedor contra Comprobantes a Pagar.

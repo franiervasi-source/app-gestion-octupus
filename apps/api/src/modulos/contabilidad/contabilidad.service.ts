@@ -11,7 +11,7 @@ export interface NuevoAsiento {
   sociedadId: string;
   fecha: string;
   descripcion: string;
-  origen?: 'manual' | 'comprobante' | 'cobro' | 'factura_compra' | 'pago' | 'anulacion';
+  origen?: 'manual' | 'comprobante' | 'cobro' | 'factura_compra' | 'pago' | 'anulacion' | 'applysys';
   origenId?: string | null;
   anulaA?: string | null;
   lineas: LineaAsiento[];
@@ -77,7 +77,7 @@ export class ContabilidadService {
   /** Asiento automático de una factura/NC/ND. No hace nada si la sociedad no tiene plan o si ya está contabilizado. */
   async contabilizarComprobante(tx: Tx, comprobanteId: string) {
     const [c] = await tx.select({ c: comprobantes, cliente: clientes.nombre }).from(comprobantes).innerJoin(clientes, eq(clientes.id, comprobantes.clienteId)).where(eq(comprobantes.id, comprobanteId));
-    if (!c || c.c.anulado) return null;
+    if (!c || c.c.anulado || c.c.historico) return null;
     const m = await this.mapa(tx, c.c.sociedadId);
     if (!m) return null;
     const [ya] = await tx.select().from(asientos).where(and(eq(asientos.origen, 'comprobante'), eq(asientos.origenId, comprobanteId), eq(asientos.anulado, false)));
@@ -95,7 +95,7 @@ export class ContabilidadService {
 
   async contabilizarCobro(tx: Tx, cobroId: string) {
     const [c] = await tx.select({ c: cobros, cliente: clientes.nombre }).from(cobros).innerJoin(clientes, eq(clientes.id, cobros.clienteId)).where(eq(cobros.id, cobroId));
-    if (!c || c.c.anulado) return null;
+    if (!c || c.c.anulado || c.c.historico) return null;
     const m = await this.mapa(tx, c.c.sociedadId);
     if (!m) return null;
     const [ya] = await tx.select().from(asientos).where(and(eq(asientos.origen, 'cobro'), eq(asientos.origenId, cobroId), eq(asientos.anulado, false)));

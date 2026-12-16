@@ -81,6 +81,7 @@ export interface Comprobante {
   ordenCompra: string | null;
   aplicaA: string | null;
   fce: boolean;
+  historico: boolean;
   anulado: boolean;
   saldo: string | null;
   estado: EstadoFactura | null;
