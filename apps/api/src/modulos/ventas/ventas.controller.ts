@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { DbService } from '../../comun/db.service';
 import { Ip, RequierePermiso, SociedadElegida, Usuario, type UsuarioSesion, tienePermiso } from '../../comun/decoradores';
 import { ValidarZod } from '../../comun/zod.pipe';
-import { clientes, cobros, cobrosAplicaciones, comprobantes, cuotas, cuotasComprobantes, servicios, sociedades } from '../../db/esquema';
+import { clientes, cobros, cobrosAplicaciones, comprobantes, cuotas, cuotasComprobantes, cuentasTesoreria, servicios, sociedades } from '../../db/esquema';
 import { ContabilidadService } from '../contabilidad/contabilidad.service';
 import { VentasService } from './ventas.service';
 
@@ -24,6 +24,8 @@ const esquemaCliente = z.object({
   email: z.string().email().optional().nullable().or(z.literal('')),
   plazoPagoDias: z.coerce.number().int().min(0).max(365).default(30),
   monedaFacturacion: z.string().length(3).default('USD'),
+  recibeFce: z.boolean().default(false),
+  motivoSinFce: texto,
   notas: texto,
   activo: z.boolean().default(true),
 });
@@ -61,6 +63,7 @@ const esquemaComprobante = z
     detalle: texto,
     ordenCompra: texto,
     aplicaA: z.string().uuid().optional().nullable(),
+    fce: z.boolean().default(false),
     cae: texto,
     cuotas: z.array(z.string().uuid()).default([]),
   })
@@ -71,6 +74,7 @@ const esquemaCobro = z.object({
   fecha,
   formaPago: z.string().default('Transferencia'),
   cuenta: texto,
+  cuentaTesoreriaId: z.string().uuid().optional().nullable(),
   recibido: importe.nonnegative(),
   retIva: importe.nonnegative().default(0),
   retGanancias: importe.nonnegative().default(0),
@@ -338,6 +342,11 @@ export class VentasController {
   async crearCobro(@Usuario() u: UsuarioSesion, @Ip() ip: string, @Body(new ValidarZod(esquemaCobro)) b: z.infer<typeof esquemaCobro>) {
     const cli = await this.exigirEnSociedadDelCliente(u, b.clienteId, 'ventas:editar');
     const total = totalCancelado(b.recibido, { iva: b.retIva, ganancias: b.retGanancias, suss: b.retSuss, iibb: b.retIibb });
+    if (b.cuentaTesoreriaId) {
+      const [ct] = await this.dbs.db.select().from(cuentasTesoreria).where(eq(cuentasTesoreria.id, b.cuentaTesoreriaId));
+      if (!ct || ct.sociedadId !== cli.sociedadId || !ct.activo) throw new BadRequestException('La cuenta donde entró el cobro no es de esta sociedad');
+      b.cuenta = ct.nombre;
+    }
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
       await this.ventas.validarCobro(tx, b.clienteId, total, b.aplicaciones);
       const { aplicaciones, ...d } = b;

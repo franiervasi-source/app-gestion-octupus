@@ -54,12 +54,14 @@ function FormCliente({ cliente, servicios, alListo }: { cliente: Cliente | null;
     email: cliente?.email ?? '',
     plazoPagoDias: String(cliente?.plazoPagoDias ?? 30),
     monedaFacturacion: cliente?.monedaFacturacion ?? 'USD',
+    recibeFce: cliente?.recibeFce ?? false,
+    motivoSinFce: cliente?.motivoSinFce ?? '',
     notas: cliente?.notas ?? '',
     activo: cliente?.activo ?? true,
   });
   const [nuevoServicio, setNuevoServicio] = useState('');
   const set = (k: keyof typeof d) => ({ value: String(d[k]), onChange: (e: { target: { value: string } }) => setD((v) => ({ ...v, [k]: e.target.value })) });
-  const m = useMutation({ mutationFn: () => api(cliente ? `/ventas/clientes/${cliente.id}` : '/ventas/clientes', { metodo: cliente ? 'PATCH' : 'POST', cuerpo: { ...d, plazoPagoDias: Number(d.plazoPagoDias) } }), onSuccess: alListo });
+  const m = useMutation({ mutationFn: () => api(cliente ? `/ventas/clientes/${cliente.id}` : '/ventas/clientes', { metodo: cliente ? 'PATCH' : 'POST', cuerpo: { ...d, plazoPagoDias: Number(d.plazoPagoDias), motivoSinFce: d.recibeFce && d.motivoSinFce ? d.motivoSinFce : null } }), onSuccess: alListo });
   const sv = useMutation({ mutationFn: () => api('/ventas/servicios', { cuerpo: { clienteId: cliente!.id, descripcion: nuevoServicio } }), onSuccess: alListo });
   return (
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
@@ -74,6 +76,10 @@ function FormCliente({ cliente, servicios, alListo }: { cliente: Cliente | null;
         <Campo etiqueta="Plazo de pago (días)"><Entrada type="number" min={0} max={365} {...set('plazoPagoDias')} /></Campo>
         <Campo etiqueta="Moneda de facturación"><Selector {...set('monedaFacturacion')}><option>USD</option><option>ARS</option><option>MXN</option><option>COP</option></Selector></Campo>
       </div>
+      <fieldset className="space-y-2 rounded border border-linea p-3">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.recibeFce} onChange={(e) => setD({ ...d, recibeFce: e.target.checked })} /> Gran empresa: recibe Factura de Crédito Electrónica MiPyME</label>
+        {d.recibeFce && <Campo etiqueta="No acepta FCE porque…" ayuda="Dejalo vacío si la acepta. Si el cliente pide factura común por sus impuestos, escribí el motivo."><Entrada {...set('motivoSinFce')} /></Campo>}
+      </fieldset>
       <Campo etiqueta="Notas"><Entrada {...set('notas')} /></Campo>
       {cliente && (
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.activo} onChange={(e) => setD({ ...d, activo: e.target.checked })} /> Cliente activo</label>

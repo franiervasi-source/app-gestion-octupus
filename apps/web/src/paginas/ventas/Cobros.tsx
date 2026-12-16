@@ -4,6 +4,7 @@ import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeE
 import { api } from '../../lib/api';
 import { fecha, hoyIso, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
+import type { CuentaTesoreria } from '../../lib/caja';
 import { type Cliente, ESTADO_FACTURA, type EstadoFactura } from '../../lib/ventas';
 
 interface Cobro { id: string; clienteId: string; cliente: string; numero: string | null; fecha: string; formaPago: string; cuenta: string | null; recibido: string; retIva: string; retGanancias: string; retSuss: string; retIibb: string; anulado: boolean; aplicaciones: { comprobanteId: string; numero: string; importe: string }[] }
@@ -63,8 +64,10 @@ export function Cobros() {
 }
 
 function FormCobro({ alListo }: { alListo: () => void }) {
+  const { sociedad } = useSesion();
+  const cuentas = useQuery({ queryKey: ['caja-cuentas', sociedad?.id], queryFn: () => api<CuentaTesoreria[]>('/caja/cuentas') });
   const clientes = useQuery({ queryKey: ['ventas-clientes'], queryFn: () => api<Cliente[]>('/ventas/clientes') });
-  const [d, setD] = useState({ clienteId: '', numero: '', fecha: hoyIso(), formaPago: 'Transferencia', cuenta: '', recibido: '', retIva: '', retGanancias: '', retSuss: '', retIibb: '', observaciones: '' });
+  const [d, setD] = useState({ clienteId: '', numero: '', fecha: hoyIso(), formaPago: 'Transferencia', cuentaTesoreriaId: '', recibido: '', retIva: '', retGanancias: '', retSuss: '', retIibb: '', observaciones: '' });
   const [aplic, setAplic] = useState<Record<string, string>>({});
   const set = (k: keyof typeof d) => ({ value: d[k], onChange: (e: { target: { value: string } }) => setD((v) => ({ ...v, [k]: e.target.value })) });
   const cc = useQuery({ queryKey: ['ventas-cc', d.clienteId], enabled: !!d.clienteId, queryFn: () => api<CuentaCorriente>(`/ventas/cuenta-corriente/${d.clienteId}`) });
@@ -83,6 +86,9 @@ function FormCobro({ alListo }: { alListo: () => void }) {
   const tcValor = tc.data ? Number(tc.data.valor) : null;
   const esperado = (f: CuentaCorriente['facturasAbiertas'][number]) => (f.moneda === 'USD' && tcValor ? Math.round(Number(f.pendienteMoneda) * tcValor * 100) / 100 : Number(f.saldo));
   const totalEsperado = abiertas.reduce((a, f) => a + esperado(f), 0);
+  // Diferencia de cambio: lo aplicado a cada factura en dólares contra su saldo en pesos al tipo de cambio de la factura
+  const difCambio = abiertas.filter((f) => f.moneda === 'USD' && n(aplic[f.id] ?? '') > 0).reduce((a, f) => a + n(aplic[f.id]) - Number(f.saldo), 0);
+  const difNeto = Math.round((difCambio / 1.21) * 100) / 100;
 
   /** Reparte lo que cancela el cobro entre las facturas abiertas, de la más vieja a la más nueva. */
   const repartir = () => {
@@ -124,7 +130,7 @@ function FormCobro({ alListo }: { alListo: () => void }) {
         <Campo etiqueta="Fecha"><Entrada type="date" {...set('fecha')} required /></Campo>
         <Campo etiqueta="Recibo"><Entrada {...set('numero')} /></Campo>
         <Campo etiqueta="Forma de pago"><Selector {...set('formaPago')}><option>Transferencia</option><option>Cheque</option><option>E-cheq</option><option>Efectivo</option><option>Depósito</option></Selector></Campo>
-        <Campo etiqueta="Cuenta"><Entrada {...set('cuenta')} placeholder="Banco" /></Campo>
+        <Campo etiqueta="Entró en"><Selector {...set('cuentaTesoreriaId')} required><option value="">Elegí la cuenta</option>{cuentas.data?.filter((c) => c.activo && c.moneda === 'ARS' && c.tipo !== 'inversion').map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Selector></Campo>
         <div className="col-span-2"><Campo etiqueta="Recibido en el banco ($)"><Entrada inputMode="decimal" {...set('recibido')} required /></Campo></div>
       </div>
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -161,6 +167,11 @@ function FormCobro({ alListo }: { alListo: () => void }) {
             </p>
           )}
         </section>
+      )}
+      {Math.abs(difCambio) >= 1 && (
+        <Aviso tipo="info">
+          Diferencia de cambio de <b>$ {numero(Math.abs(difCambio))}</b>: hay que emitir una <b>nota de {difCambio > 0 ? 'débito' : 'crédito'}</b> al cliente por neto $ {numero(Math.abs(difNeto))} + IVA 21 % $ {numero(Math.abs(difCambio) - Math.abs(difNeto))}.
+        </Aviso>
       )}
       <div className="flex items-center justify-between text-sm">
         <span className="tabular-nums text-texto-suave">Cancela {numero(cancela)} · aplicado {numero(aplicado)}{Math.abs(cancela - aplicado) > 0.01 && aplicado > 0 && <span className="text-atencion"> · sin aplicar {numero(cancela - aplicado)}</span>}</span>

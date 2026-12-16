@@ -31,6 +31,8 @@ export interface Cliente {
   email: string | null;
   plazoPagoDias: number;
   monedaFacturacion: string;
+  recibeFce: boolean;
+  motivoSinFce: string | null;
   notas: string | null;
   activo: boolean;
 }
@@ -78,6 +80,7 @@ export interface Comprobante {
   detalle: string | null;
   ordenCompra: string | null;
   aplicaA: string | null;
+  fce: boolean;
   anulado: boolean;
   saldo: string | null;
   estado: EstadoFactura | null;
@@ -176,3 +179,24 @@ export function ivaDe(neto: number, alicuota: number): { iva: number; total: num
   const iva = Math.round(neto * alicuota) / 100;
   return { iva, total: Math.round((neto + iva) * 100) / 100 };
 }
+
+/** Montos mínimos de Factura de Crédito Electrónica MiPyME (igual que en packages/dominio/src/fce.ts). */
+export const MINIMOS_FCE = [
+  { desde: '2025-04-11', monto: 3_958_316 },
+  { desde: '2026-04-14', monto: 5_549_862 },
+];
+
+/** Propone FCE o factura común según el cliente, el total en pesos y la fecha. */
+export function propuestaFce(c: Pick<Cliente, 'recibeFce' | 'motivoSinFce'> | undefined, totalLocal: number, fecha: string): { fce: boolean; motivo: string } {
+  if (!c?.recibeFce) return { fce: false, motivo: 'El cliente no está marcado como gran empresa que recibe FCE.' };
+  if (c.motivoSinFce) return { fce: false, motivo: `El cliente no acepta FCE: ${c.motivoSinFce}.` };
+  const m = [...MINIMOS_FCE].reverse().find((x) => x.desde <= fecha) ?? MINIMOS_FCE[0];
+  if (totalLocal < m.monto) return { fce: false, motivo: `El total no llega al mínimo de FCE ($ ${m.monto.toLocaleString('es-AR')}).` };
+  return { fce: true, motivo: `Gran empresa y el total supera el mínimo de FCE ($ ${m.monto.toLocaleString('es-AR')}).` };
+}
+
+/** Leyenda del tipo de cambio como va en las facturas: `TC BNA DIVISA VENTA $1629.00| 11/12/2026`. */
+export const leyendaTipoCambio = (valor: number, fechaCotizacion: string) => {
+  const [a, m, d] = fechaCotizacion.split('-');
+  return `TC BNA DIVISA VENTA $${valor.toFixed(2)}| ${d}/${m}/${a}`;
+};

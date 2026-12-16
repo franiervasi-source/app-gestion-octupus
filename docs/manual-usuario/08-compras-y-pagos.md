@@ -9,7 +9,7 @@ Siempre sobre la sociedad elegida arriba a la derecha.
   - **Percepciones**: IIBB con su provincia, o IVA.
   - Abajo se ven neto gravado, no gravado, IVA, percepciones y total. *Grabar* la contabiliza: cada cuenta de las líneas al debe, IVA crédito fiscal y percepciones, contra Proveedores.
   - Al abrir una factura se ven sus líneas y percepciones. Arriba de la lista se ve cuánto hay a pagar y cuánto está vencido. Las facturas cargadas antes de este cambio quedaron con una línea con su cuenta de gasto.
-- **Pagos**: lo transferido, desde qué cuenta, las retenciones que practicamos y qué facturas cancela (*Elegir todas* propone el saldo de cada una). Se contabiliza: Proveedores contra el banco y Retenciones a depositar.
+- **Pagos**: la cuenta de la que sale la plata (obligatoria, se elige de la lista de Caja y bancos), el número de orden de pago (vacío: el que sigue, OP-00000001, OP-00000002…), lo transferido, las retenciones que practicamos y qué facturas cancela (*Elegir todas* propone el saldo de cada una). Se contabiliza: Proveedores contra el banco y Retenciones a depositar.
 - **Cuenta corriente**: lo que le debemos a cada proveedor, movimiento por movimiento.
 - **IVA compras** y **Retenciones practicadas**: por período, descargables para el contador.
 

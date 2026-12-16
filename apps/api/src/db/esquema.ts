@@ -6,7 +6,7 @@
  * Para cambiar el esquema: editar este archivo y correr `pnpm db:generate`.
  */
 import { relations, sql } from 'drizzle-orm';
-import { bigserial, boolean, date, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, bigserial, boolean, date, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 
 const ts = (n: string) => timestamp(n, { withTimezone: true, mode: 'date' });
 const trazabilidad = {
@@ -221,6 +221,10 @@ export const clientes = pgTable(
     /** Días desde la emisión hasta el vencimiento. */
     plazoPagoDias: integer('plazo_pago_dias').notNull().default(30),
     monedaFacturacion: varchar('moneda_facturacion', { length: 3 }).notNull().default('USD').references(() => monedas.codigo),
+    /** Gran empresa obligada a recibir Factura de Crédito Electrónica MiPyME. */
+    recibeFce: boolean('recibe_fce').notNull().default(false),
+    /** Si no acepta FCE aunque esté obligada (cuestiones impositivas propias), el motivo. */
+    motivoSinFce: text('motivo_sin_fce'),
     notas: text('notas'),
     activo: boolean('activo').notNull().default(true),
     ...trazabilidad,
@@ -281,6 +285,8 @@ export const comprobantes = pgTable(
     detalle: text('detalle'),
     ordenCompra: text('orden_compra'),
     aplicaA: uuid('aplica_a'), // NC/ND → factura
+    /** Factura de Crédito Electrónica MiPyME. */
+    fce: boolean('fce').notNull().default(false),
     cae: text('cae'),
     anulado: boolean('anulado').notNull().default(false),
     ...trazabilidad,
@@ -309,6 +315,8 @@ export const cobros = pgTable('cobros', {
   fecha: date('fecha').notNull(),
   formaPago: text('forma_pago').notNull().default('Transferencia'),
   cuenta: text('cuenta'),
+  /** Cuenta de tesorería donde entró el dinero; el asiento usa su cuenta contable. */
+  cuentaTesoreriaId: uuid('cuenta_tesoreria_id').references((): AnyPgColumn => cuentasTesoreria.id),
   recibido: numeric('recibido', { precision: 18, scale: 2 }).notNull(),
   retIva: numeric('ret_iva', { precision: 18, scale: 2 }).notNull().default('0'),
   retGanancias: numeric('ret_ganancias', { precision: 18, scale: 2 }).notNull().default('0'),

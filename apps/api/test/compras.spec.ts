@@ -85,7 +85,7 @@ describe('retención de Ganancias automática (RG 830)', () => {
     expect(r.body).toMatchObject({ aplica: true, base: '1000000.00', minimoNoSujeto: '67170.00', retencion: '18656.60' });
     const pg = await S(a.post('/api/compras/pagos', { proveedorId: prov, fecha: hoy, pagado: 1210000 - 18656.6, retGanancias: 18656.6, aplicaciones: [{ facturaCompraId: f.id, importe: 1210000 }] }));
     expect(pg.status).toBe(201);
-    expect(pg.body).toMatchObject({ regimenGanancias: 94, baseGanancias: '1000000.00' });
+    expect(pg.body).toMatchObject({ regimenGanancias: 94, baseGanancias: '1000000.00', numero: 'OP-00000002' }); // sigue a la OP-1 cargada antes
     const f2 = await facturar('0001-00000003', 500000);
     const r2 = await S(a.post('/api/compras/pagos/calcular-retencion', { proveedorId: prov, fecha: hoy, aplicaciones: [{ facturaCompraId: f2.id, importe: 605000 }] }));
     expect(r2.body).toMatchObject({ pagosAnteriores: 1, acumulado: '1500000.00', retencion: '10000.00' });

@@ -26,10 +26,16 @@ Los recuadros de arriba suman cada estado; tocar uno filtra la grilla. Con ‹ y
 Arriba aparecen avisos cuando hay algo que resolver: facturas cobradas con diferencia de cambio sin nota de débito, cobros parciales o facturas sin cuota.
 
 ## Comprobantes
-Facturas, notas de crédito y de débito con su saldo y estado. *Nuevo comprobante* pide cliente, número, fecha, moneda e importes; en dólares propone el tipo de cambio BNA del día anterior. El vencimiento, si se deja vacío, es la fecha más el plazo de pago del cliente. Una nota de crédito o débito indica a qué factura ajusta. Anular un comprobante requiere el permiso *Aprobar y cerrar*.
+Facturas, notas de crédito y de débito con su saldo y estado. *Nuevo comprobante* pide cliente, número, fecha, moneda e importes; en dólares propone el tipo de cambio BNA del día anterior. El vencimiento, si se deja vacío, es la fecha más el plazo de pago del cliente. Una nota de crédito o débito indica a qué factura ajusta.
+
+**Factura de Crédito Electrónica MiPyME (FCE):** en las facturas A en pesos o dólares de Pizquiz, la app propone si va como FCE o como factura común y dice por qué. Propone FCE cuando el cliente está marcado como gran empresa que la recibe y el total en pesos llega al mínimo de ARCA ($ 5.549.862 desde el 14/04/2026). Se puede cambiar a mano; la app muestra qué proponía. En la lista, las FCE llevan la marca *FCE*.
+
+**Leyenda del tipo de cambio:** en dólares, si se usa el BNA propuesto, el detalle lleva solo `TC BNA DIVISA VENTA $1629.00| 11/12/2026` (la cotización del día hábil anterior).
+
+Anular un comprobante requiere el permiso *Aprobar y cerrar*.
 
 ## Cobros
-*Registrar cobro*: cliente, fecha, lo que entró al banco y las retenciones. Abajo se listan las facturas con saldo para aplicar el cobro; *Repartir automáticamente* lo distribuye de la más vieja a la más nueva. Si entró más que lo facturado (subió el dólar), la factura queda "Falta ND por diferencia de cambio" hasta que se cargue la nota de débito.
+*Registrar cobro*: cliente, fecha, **la cuenta donde entró** (se elige de la lista de cuentas de Caja y bancos, y el asiento va a esa cuenta), lo que entró y las retenciones. Abajo se listan las facturas con saldo para aplicar el cobro; *Repartir automáticamente* lo distribuye de la más vieja a la más nueva. Si entró más que lo facturado (subió el dólar), la factura queda "Falta ND por diferencia de cambio" hasta que se cargue la nota de débito. Al cargar el cobro, la app muestra el importe de esa nota de débito (o de crédito, si bajó el dólar): neto e IVA 21 %, listo para emitir.
 
 ## Cuenta corriente
 Todos los movimientos de un cliente en pesos con el saldo acumulado.
@@ -41,4 +47,4 @@ Cuándo debería entrar la plata, por mes: facturas con saldo a su vencimiento y
 Las retenciones de los cobros entre dos fechas, con CUIT del cliente. *Descargar para el contador* genera un archivo que se abre en Excel.
 
 ## Clientes
-Datos fiscales, plazo de pago, moneda de facturación y servicios de cada cliente.
+Datos fiscales, plazo de pago, moneda de facturación y servicios de cada cliente. La marca *Gran empresa: recibe FCE* define si se le propone FCE; si el cliente pide factura común por sus impuestos, se escribe el motivo y la app deja de proponerle FCE.
