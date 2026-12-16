@@ -66,7 +66,7 @@ export class ComprasService {
 
   async contabilizarFactura(tx: Tx, id: string) {
     const [x] = await tx.select({ f: facturasCompra, proveedor: proveedores.nombre, gastoProv: proveedores.cuentaGastoId }).from(facturasCompra).innerJoin(proveedores, eq(proveedores.id, facturasCompra.proveedorId)).where(eq(facturasCompra.id, id));
-    if (!x || x.f.anulado) return null;
+    if (!x || x.f.anulado || x.f.historico) return null;
     const m = await this.conta.mapa(tx, x.f.sociedadId, CLAVES_COMPRAS);
     const cuentaGastoId = x.f.cuentaGastoId ?? x.gastoProv;
     if (!m || !cuentaGastoId) return null;
@@ -82,7 +82,7 @@ export class ComprasService {
 
   async contabilizarPago(tx: Tx, id: string) {
     const [x] = await tx.select({ p: pagos, proveedor: proveedores.nombre }).from(pagos).innerJoin(proveedores, eq(proveedores.id, pagos.proveedorId)).where(eq(pagos.id, id));
-    if (!x || x.p.anulado) return null;
+    if (!x || x.p.anulado || x.p.historico) return null;
     const m = await this.conta.mapa(tx, x.p.sociedadId, CLAVES_COMPRAS);
     if (!m) return null;
     let cuentaBancoId: string | null = null;

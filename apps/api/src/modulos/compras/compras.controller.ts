@@ -256,6 +256,7 @@ export class ComprasController {
     if (!f) throw new NotFoundException('Factura inexistente');
     this.sociedad(u, f.sociedadId, 'compras:aprobar');
     if (f.anulado) throw new BadRequestException('La factura ya está anulada');
+    if (f.historico) throw new BadRequestException('Es un comprobante copiado de APPLYSYS: se corrige en APPLYSYS y se vuelve a copiar');
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
       const [r] = await tx.update(facturasCompra).set({ anulado: true }).where(eq(facturasCompra.id, id)).returning();
       await this.compras.anularAsientoDe(tx, 'factura_compra', id);
@@ -328,6 +329,7 @@ export class ComprasController {
     if (!p) throw new NotFoundException('Pago inexistente');
     this.sociedad(u, p.sociedadId, 'compras:aprobar');
     if (p.anulado) throw new BadRequestException('El pago ya está anulado');
+    if (p.historico) throw new BadRequestException('Es un comprobante copiado de APPLYSYS: se corrige en APPLYSYS y se vuelve a copiar');
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
       const [r] = await tx.update(pagos).set({ anulado: true }).where(eq(pagos.id, id)).returning();
       await this.compras.anularAsientoDe(tx, 'pago', id);

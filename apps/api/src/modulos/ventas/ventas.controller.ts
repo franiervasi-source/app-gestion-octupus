@@ -318,6 +318,7 @@ export class VentasController {
     if (!c) throw new NotFoundException('Comprobante inexistente');
     await this.exigirEnSociedadDelCliente(u, c.clienteId, 'ventas:aprobar');
     if (c.anulado) throw new BadRequestException('El comprobante ya está anulado');
+    if (c.historico) throw new BadRequestException('Es un comprobante copiado de APPLYSYS: se corrige en APPLYSYS y se vuelve a copiar');
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
       const [r] = await tx.update(comprobantes).set({ anulado: true }).where(eq(comprobantes.id, id)).returning();
       await this.conta.anularPorOrigen(tx, 'comprobante', id);
@@ -364,6 +365,7 @@ export class VentasController {
     if (!c) throw new NotFoundException('Cobro inexistente');
     await this.exigirEnSociedadDelCliente(u, c.clienteId, 'ventas:aprobar');
     if (c.anulado) throw new BadRequestException('El cobro ya está anulado');
+    if (c.historico) throw new BadRequestException('Es un comprobante copiado de APPLYSYS: se corrige en APPLYSYS y se vuelve a copiar');
     return this.dbs.transaccion({ usuarioId: u.id, ip }, async (tx) => {
       const [r] = await tx.update(cobros).set({ anulado: true }).where(eq(cobros.id, id)).returning();
       await this.conta.anularPorOrigen(tx, 'cobro', id);

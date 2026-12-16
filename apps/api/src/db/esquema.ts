@@ -287,6 +287,8 @@ export const comprobantes = pgTable(
     aplicaA: uuid('aplica_a'), // NC/ND → factura
     /** Factura de Crédito Electrónica MiPyME. */
     fce: boolean('fce').notNull().default(false),
+    /** Copiado de APPLYSYS (2026): ya está en el diario copiado, no genera asiento. */
+    historico: boolean('historico').notNull().default(false),
     cae: text('cae'),
     anulado: boolean('anulado').notNull().default(false),
     ...trazabilidad,
@@ -323,6 +325,8 @@ export const cobros = pgTable('cobros', {
   retSuss: numeric('ret_suss', { precision: 18, scale: 2 }).notNull().default('0'),
   retIibb: numeric('ret_iibb', { precision: 18, scale: 2 }).notNull().default('0'),
   observaciones: text('observaciones'),
+  /** Copiado de APPLYSYS (2026): ya está en el diario copiado, no genera asiento. */
+  historico: boolean('historico').notNull().default(false),
   anulado: boolean('anulado').notNull().default(false),
   ...trazabilidad,
 });
@@ -535,6 +539,8 @@ export const facturasCompra = pgTable(
     aplicaA: uuid('aplica_a'),
     /** Período del libro IVA (la "Fecha DDJJ" de APPLYSYS); si no se carga, es la fecha de la factura. */
     fechaDdjj: date('fecha_ddjj'),
+    /** Copiado de APPLYSYS (2026): ya está en el diario copiado, no genera asiento. */
+    historico: boolean('historico').notNull().default(false),
     anulado: boolean('anulado').notNull().default(false),
     ...trazabilidad,
   },
@@ -592,6 +598,8 @@ export const pagos = pgTable('pagos', {
   regimenGanancias: integer('regimen_ganancias'),
   baseGanancias: numeric('base_ganancias', { precision: 18, scale: 2 }),
   calculoGanancias: jsonb('calculo_ganancias'),
+  /** Copiado de APPLYSYS (2026): ya está en el diario copiado, no genera asiento. */
+  historico: boolean('historico').notNull().default(false),
   anulado: boolean('anulado').notNull().default(false),
   ...trazabilidad,
 });

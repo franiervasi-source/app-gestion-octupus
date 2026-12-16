@@ -13,3 +13,4 @@ export * from './comercial';
 export * from './erp';
 export * from './facturas-compra';
 export * from './fce';
+export * from './historico-applysys';

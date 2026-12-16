@@ -161,3 +161,13 @@ Observado en APPLYSYS con la FCE A 0007-00000266 (Claro) y la FCE A 0007-0000026
 
 ## Asistente IA (14/12/2026)
 - Tope de 4 USD por mes, pagado aparte a Anthropic (no suma al presupuesto de AWS). Se retoma más adelante; no se construye todavía.
+
+## Copia de 2026 desde APPLYSYS (decidido 16/12/2026)
+Juan Ignacio pidió ver lo mismo en la app y en APPLYSYS: libro diario desde el 01/01/2026 y todos los comprobantes, como históricos.
+- **Plan de cuentas:** la app usa el de APPLYSYS (350 cuentas con rubros, mismos códigos y nombres). El plan base de la app queda desactivado.
+- **Diario:** cada asiento de APPLYSYS se copia separado por comprobante (asiento de APPLYSYS + fecha + razón social), con origen "applysys" y el número de asiento de APPLYSYS en la descripción.
+- **Comprobantes históricos:** facturas/NC/ND y recibos de ventas, facturas de compra y órdenes de pago se arman del mismo diario, en pesos. No generan asiento (ya está el copiado) y no se anulan en la app: se corrigen en APPLYSYS y se vuelve a copiar.
+- **Deuda con proveedores:** todo pasivo 21 que APPLYSYS lleva por proveedor (21111, tarjetas, cargas sociales, sueldos, impuestos a pagar); quedan afuera 213x (préstamos, accionistas, provisiones), 2114, 2119, 21711 y 21713.
+- **Saldos al 31/12/2025:** APPLYSYS los trae consolidados en la apertura. Clientes: el "Saldo Anterior" del Resumen de Cuenta de cada cliente al 01/01/2026 (Claro $ 14.672.871,40, Redoo $ 13.352.740,21, Urbano $ 18.216.694,60; suman la apertura de Deudores por Ventas). Proveedores: se calcula para que cada cuenta corriente termine igual que "Comprobantes a Pagar" de APPLYSYS.
+- **Aplicación de cobros y pagos:** por antigüedad (la factura más vieja primero), descontando antes las notas de crédito.
+- La copia se puede repetir hasta el pase (reemplaza la anterior). Deja de poder hacerse cuando la contabilidad de la app tiene asientos propios.

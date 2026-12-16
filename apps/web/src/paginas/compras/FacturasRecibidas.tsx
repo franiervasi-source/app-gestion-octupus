@@ -7,7 +7,7 @@ import { useSesion } from '../../lib/sesion';
 import { ESTADO_FACTURA, type EstadoFactura } from '../../lib/ventas';
 import { FormFacturaCompra, JURISDICCIONES_IIBB } from './FormFacturaCompra';
 
-export interface FacturaCompra { id: string; proveedorId: string; proveedor: string; tipo: 'FC' | 'NC' | 'ND'; letra: string | null; numero: string; fecha: string; vencimiento: string | null; moneda: string; tipoCambio: string; neto: string; iva: string; percepcionIva: string; percepcionIibb: string; noGravado: string; total: string; totalLocal: string; detalle: string | null; anulado: boolean; saldo: string | null; estado: EstadoFactura | null }
+export interface FacturaCompra { id: string; proveedorId: string; proveedor: string; tipo: 'FC' | 'NC' | 'ND'; letra: string | null; numero: string; fecha: string; vencimiento: string | null; moneda: string; tipoCambio: string; neto: string; iva: string; percepcionIva: string; percepcionIibb: string; noGravado: string; total: string; totalLocal: string; detalle: string | null; historico: boolean; anulado: boolean; saldo: string | null; estado: EstadoFactura | null }
 const TIPOS = { FC: 'Factura', NC: 'Nota de crédito', ND: 'Nota de débito' } as const;
 // Del lado de compras, "a cobrar" significa "a pagar"
 const estadoCompra = (e: EstadoFactura) => (e === 'a_cobrar' ? 'A pagar' : e === 'saldada' ? 'Pagada' : e === 'saldo_pendiente' ? 'Pago parcial' : ESTADO_FACTURA[e].texto);
@@ -47,7 +47,7 @@ export function FacturasRecibidas() {
           { titulo: 'Total', numerica: true, celda: (x) => moneda(x.total, x.moneda) },
           { titulo: 'Vence', celda: (x) => fecha(x.vencimiento) },
           { titulo: 'Saldo', numerica: true, celda: (x) => (x.saldo !== null ? numero(x.saldo) : '') },
-          { titulo: 'Estado', celda: (x) => (x.anulado ? <Insignia>Anulada</Insignia> : x.estado && <Insignia tono={ESTADO_FACTURA[x.estado].tono}>{estadoCompra(x.estado)}</Insignia>) },
+          { titulo: 'Estado', celda: (x) => <>{x.anulado ? <Insignia>Anulada</Insignia> : x.estado && <Insignia tono={ESTADO_FACTURA[x.estado].tono}>{estadoCompra(x.estado)}</Insignia>}{x.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}</> },
         ]}
       />
       <Dialogo abierto={nueva} titulo="Agregar factura de compras" alCerrar={() => setNueva(false)} ancho="max-w-6xl">
@@ -67,7 +67,7 @@ export function FacturasRecibidas() {
               {ver.detalle && <div className="col-span-2"><dt className="text-texto-suave">Comentario</dt><dd>{ver.detalle}</dd></div>}
             </dl>
             <DetalleFactura id={ver.id} moneda={ver.moneda} />
-            {puede('compras:aprobar') && !ver.anulado && <div className="flex justify-end border-t border-linea pt-4"><Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular factura</Boton></div>}
+            {puede('compras:aprobar') && !ver.anulado && !ver.historico && <div className="flex justify-end border-t border-linea pt-4"><Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular factura</Boton></div>}
           </div>
         )}
       </Dialogo>

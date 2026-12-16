@@ -8,6 +8,7 @@ import { Ip, RequierePermiso, SociedadElegida, tienePermiso, Usuario, type Usuar
 import { ValidarZod } from '../../comun/zod.pipe';
 import { asientos, cierresContables, cuentas, cuentasAutomaticas } from '../../db/esquema';
 import { ContabilidadService } from './contabilidad.service';
+import { CopiaApplysysService } from './copia-applysys.service';
 import { tipoDeCodigo } from './plan-base';
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
@@ -25,12 +26,25 @@ const esquemaAsiento = z.object({
   lineas: z.array(z.object({ cuentaId: z.string().uuid(), debe: z.coerce.number().min(0).default(0), haber: z.coerce.number().min(0).default(0), detalle: z.string().trim().optional().nullable() })).min(2).max(200),
 });
 
+const esquemaCopia = z.object({
+  plan: z.array(z.object({ codigo: z.coerce.string().min(1), nombre: z.string().min(1), imputable: z.boolean() })).max(3000).optional(),
+  clientes: z.array(z.object({ razonSocial: z.string().min(1), nombre: z.string().nullish(), cuit: z.string().nullish(), razonSocialLegal: z.string().nullish() })).max(500).optional(),
+  saldosIniciales: z
+    .object({
+      clientes: z.array(z.object({ razonSocial: z.string().min(1), importe: z.coerce.number().finite() })).max(1000).optional(),
+      proveedores: z.array(z.object({ razonSocial: z.string().min(1), importe: z.coerce.number().finite() })).max(2000).optional(),
+    })
+    .optional(),
+  aPagarHoy: z.array(z.object({ razonSocial: z.string().min(1), importe: z.coerce.number().finite() })).max(5000).optional(),
+});
+
 @ApiTags('Contabilidad')
 @Controller('contabilidad')
 export class ContabilidadController {
   constructor(
     private readonly dbs: DbService,
     private readonly conta: ContabilidadService,
+    private readonly copia: CopiaApplysysService,
   ) {}
 
   /** La contabilidad es siempre de una sociedad: se toma del selector. */
@@ -147,6 +161,13 @@ export class ContabilidadController {
   }
 
   // ── Cierre ──
+  @Post('copiar-applysys')
+  @RequierePermiso('contabilidad:aprobar')
+  copiarApplysys(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(esquemaCopia)) b: z.infer<typeof esquemaCopia>) {
+    const s = this.sociedad(u, soc, 'contabilidad:aprobar');
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => this.copia.copiar(tx, s, b));
+  }
+
   @Get('cierre')
   @RequierePermiso('contabilidad:ver')
   async cierre(@Usuario() u: UsuarioSesion, @SociedadElegida() soc?: string) {
