@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
+import { BarraFiltros, FiltroOpciones, useFiltros } from '../../componentes/Filtros';
 import { api } from '../../lib/api';
 import { fecha, moneda, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
@@ -15,10 +16,11 @@ export function Comprobantes() {
   const comps = useQuery({ queryKey: ['ventas-comprobantes'], queryFn: () => api<Comprobante[]>('/ventas/comprobantes') });
   const [nuevo, setNuevo] = useState(false);
   const [ver, setVer] = useState<Comprobante | null>(null);
-  const [f, setF] = useState({ q: '', tipo: '', estado: '' });
+  const [f, setF] = useState({ tipo: '', estado: '' });
+  const b = useFiltros();
   const filas = useMemo(
-    () => (comps.data ?? []).filter((c) => (!f.tipo || c.tipo === f.tipo) && (!f.estado || c.estado === f.estado) && (!f.q || `${c.cliente} ${c.numero} ${c.detalle ?? ''}`.toLowerCase().includes(f.q.toLowerCase()))),
-    [comps.data, f],
+    () => (comps.data ?? []).filter((c) => (!f.tipo || c.tipo === f.tipo) && (!f.estado || c.estado === f.estado) && b.pasa(c.fecha, c.cliente, c.numero, c.detalle)),
+    [comps.data, f, b.pasa], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const refrescar = () => qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith('ventas') });
   const anular = useMutation({ mutationFn: (id: string) => api(`/ventas/comprobantes/${id}/anular`, { cuerpo: {} }), onSuccess: () => { refrescar(); setVer(null); } });
@@ -26,11 +28,10 @@ export function Comprobantes() {
   return (
     <>
       <Encabezado titulo="Comprobantes emitidos" descripcion="Facturas, notas de crédito y notas de débito, con su saldo y estado de cobro." acciones={puede('ventas:editar') && <Boton onClick={() => setNuevo(true)}>Nuevo comprobante</Boton>} />
-      <div className="mb-3 flex flex-wrap gap-3">
-        <div className="w-64"><Campo etiqueta="Buscar"><Entrada value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Cliente, número o detalle" /></Campo></div>
-        <div className="w-44"><Campo etiqueta="Tipo"><Selector value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}><option value="">Todos</option>{Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selector></Campo></div>
-        <div className="w-56"><Campo etiqueta="Estado"><Selector value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value })}><option value="">Todos</option>{Object.entries(ESTADO_FACTURA).map(([k, v]) => <option key={k} value={k}>{v.texto}</option>)}</Selector></Campo></div>
-      </div>
+      <BarraFiltros f={b} placeholder="Cliente, número o detalle" resultado={`${filas.length} comprobantes`}>
+        <FiltroOpciones etiqueta="Tipo" valor={f.tipo} alCambiar={(v) => setF({ ...f, tipo: v })} todas="Todos los tipos" opciones={Object.entries(TIPOS)} />
+        <FiltroOpciones etiqueta="Estado" valor={f.estado} alCambiar={(v) => setF({ ...f, estado: v })} todas="Todos los estados" opciones={Object.entries(ESTADO_FACTURA).map(([k, v]) => [k, v.texto])} />
+      </BarraFiltros>
       <Tabla
         filas={filas}
         clave={(c) => c.id}

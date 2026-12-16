@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useState } from 'react';
+import { BarraFiltros, FiltroOpciones, useFiltros } from '../../componentes/Filtros';
 import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
 import { api } from '../../lib/api';
 import type { CuentaTesoreria } from '../../lib/caja';
@@ -26,14 +27,22 @@ export function Pagos() {
   const refrescar = () => qc.invalidateQueries({ predicate: (x) => ['compras', 'conta', 'caja'].some((p) => String(x.queryKey[0]).startsWith(p)) });
   const anular = useMutation({ mutationFn: (id: string) => api(`/compras/pagos/${id}/anular`, { cuerpo: {} }), onSuccess: () => { refrescar(); setVer(null); } });
   const celda = (v: number) => (v ? numero(v) : '');
+  const cuentasCaja = useQuery({ queryKey: ['caja-cuentas', sociedad?.id], queryFn: () => api<CuentaTesoreria[]>('/caja/cuentas') });
+  const f = useFiltros();
+  const [cuenta, setCuenta] = useState('');
+  const filas = (q.data ?? []).filter((p) => f.pasa(p.fecha, p.proveedor, p.numero, ...p.aplicaciones.map((a) => a.numero)) && (!cuenta || p.medios.some((m) => m.cuentaTesoreriaId === cuenta)));
+  const totalFiltrado = filas.reduce((a, p) => a + Number(p.pagado) + ret(p), 0);
   return (
     <>
       <Encabezado titulo="Órdenes de pago" descripcion="Qué facturas cancela cada orden, las retenciones que practicamos (se depositan en SICORE) y de qué cuentas salió la plata." acciones={puede('compras:editar') && <Boton onClick={() => setNuevo(true)}>Nueva orden de pago</Boton>} />
+      <BarraFiltros f={f} placeholder="Proveedor, número de orden o de factura" resultado={`${filas.length} órdenes · total $ ${numero(totalFiltrado)}`}>
+        <FiltroOpciones etiqueta="Cuenta" valor={cuenta} alCambiar={setCuenta} todas="Todas las cuentas" opciones={(cuentasCaja.data ?? []).filter((c) => c.tipo !== 'inversion').map((c) => [c.id, c.nombre])} />
+      </BarraFiltros>
       <Tabla
-        filas={q.data ?? []}
+        filas={filas}
         clave={(p) => p.id}
         alClicFila={setVer}
-        vacio="No hay órdenes de pago."
+        vacio={q.data?.length ? 'Ninguna orden coincide con los filtros.' : 'No hay órdenes de pago.'}
         columnas={[
           { titulo: 'Emisión', celda: (p) => fecha(p.fecha) },
           { titulo: 'Orden de pago', celda: (p) => <>{p.numero}{p.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}{p.anulado && <span className="ml-2"><Insignia>Anulada</Insignia></span>}</> },

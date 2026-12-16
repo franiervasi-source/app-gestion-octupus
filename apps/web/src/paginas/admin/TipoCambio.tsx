@@ -14,7 +14,7 @@ echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, SVGRen
 interface Cotizacion { id: string; fecha: string; moneda: string; monedaBase: string; tipo: string; valor: string; fuente: string | null }
 interface TipoCot { codigo: string; nombre: string }
 
-const COLORES = ['#2B2470', '#1E7A4C', '#9A5B00', '#566173', '#B42318'];
+const COLORES = ['#316074', '#1E7A4C', '#9A5B00', '#566173', '#B42318'];
 
 export function TipoCambio() {
   const { puede } = useSesion();

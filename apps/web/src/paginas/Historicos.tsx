@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { ReactNode, useMemo, useState } from 'react';
-import { Campo, Encabezado, Entrada, Tabla } from '../componentes/ui';
+import { type ReactNode, useMemo, useState } from 'react';
+import { BarraFiltros, useFiltros } from '../componentes/Filtros';
+import { Encabezado, Tabla } from '../componentes/ui';
 import { api } from '../lib/api';
 import { fecha, numero } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
@@ -18,23 +19,6 @@ interface Orden { id: string; proveedor: string; numero: string | null; fecha: s
 const TIPOS: Record<string, string> = { FC: 'Factura', NC: 'Nota de crédito', ND: 'Nota de débito' };
 const signo = (tipo: string) => (tipo === 'NC' ? -1 : 1);
 const sumaRet = (x: { retIva: string; retGanancias: string; retSuss: string; retIibb: string }) => Number(x.retIva) + Number(x.retGanancias) + Number(x.retSuss) + Number(x.retIibb);
-
-function useFiltro() {
-  const [f, setF] = useState({ texto: '', desde: '2026-01-01', hasta: '2026-12-31' });
-  const pasa = (fechaIso: string, ...campos: (string | null | undefined)[]) => {
-    if (fechaIso < f.desde || fechaIso > f.hasta) return false;
-    const t = f.texto.trim().toLowerCase();
-    return !t || campos.some((c) => (c ?? '').toLowerCase().includes(t));
-  };
-  const barra = (quien: string) => (
-    <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div className="col-span-2"><Campo etiqueta="Buscar"><Entrada placeholder={`${quien} o número`} value={f.texto} onChange={(e) => setF({ ...f, texto: e.target.value })} /></Campo></div>
-      <Campo etiqueta="Desde"><Entrada type="date" value={f.desde} onChange={(e) => setF({ ...f, desde: e.target.value })} /></Campo>
-      <Campo etiqueta="Hasta"><Entrada type="date" value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} /></Campo>
-    </div>
-  );
-  return { pasa, barra };
-}
 
 function Selector2<K extends string>({ opciones, valor, alCambiar }: { opciones: Record<K, string>; valor: K; alCambiar: (k: K) => void }) {
   return (
@@ -61,16 +45,17 @@ export function HistoricosVentas() {
   const [vista, setVista] = useState<'facturas' | 'recibos'>('facturas');
   const comps = useQuery({ queryKey: ['ventas-comprobantes'], queryFn: () => api<Comprobante[]>('/ventas/comprobantes') });
   const cobros = useQuery({ queryKey: ['ventas-cobros'], queryFn: () => api<Recibo[]>('/ventas/cobros') });
-  const { pasa, barra } = useFiltro();
+  const f = useFiltros({ periodo: 'anio' });
+  const pasa = f.pasa;
   const facturas = useMemo(() => (comps.data ?? []).filter((c) => c.historico && !c.numero.startsWith('SALDO')).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero)), [comps.data]);
   const recibos = useMemo(() => (cobros.data ?? []).filter((c) => c.historico).sort((a, b) => a.fecha.localeCompare(b.fecha)), [cobros.data]);
-  const fs = facturas.filter((c) => pasa(c.fecha, c.cliente, c.numero));
-  const rs = recibos.filter((c) => pasa(c.fecha, c.cliente, c.numero));
+  const fs = facturas.filter((c) => pasa(c.fecha, c.cliente, c.numero, c.detalle));
+  const rs = recibos.filter((c) => pasa(c.fecha, c.cliente, c.numero, ...c.aplicaciones.map((a) => a.numero)));
   return (
     <>
       <Encabezado titulo="Históricos de APPLYSYS" descripcion="Las facturas que emitimos y los recibos de cobro de 2026 tal como están en APPLYSYS. Son de solo consulta: se corrigen en APPLYSYS y se vuelven a copiar." />
       <Selector2 opciones={{ facturas: `Facturas emitidas (${facturas.length})`, recibos: `Recibos (${recibos.length})` }} valor={vista} alCambiar={setVista} />
-      {barra('Cliente')}
+      <BarraFiltros f={f} placeholder="Cliente, número o detalle" />
       {vista === 'facturas' ? (
         <Cargando cargando={comps.isLoading}>
           <Totales cantidad={fs.length} items={[['Neto', fs.reduce((a, c) => a + signo(c.tipo) * Number(c.neto) * Number(c.tipoCambio || 1), 0)], ['Total', fs.reduce((a, c) => a + signo(c.tipo) * Number(c.totalLocal), 0)]]} />
@@ -118,16 +103,17 @@ export function HistoricosCompras() {
   const [vista, setVista] = useState<'facturas' | 'ordenes'>('facturas');
   const facs = useQuery({ queryKey: ['compras-facturas', sociedad?.id], queryFn: () => api<FacturaCompra[]>('/compras/facturas') });
   const pgs = useQuery({ queryKey: ['compras-pagos', sociedad?.id], queryFn: () => api<Orden[]>('/compras/pagos') });
-  const { pasa, barra } = useFiltro();
+  const f = useFiltros({ periodo: 'anio' });
+  const pasa = f.pasa;
   const facturas = useMemo(() => (facs.data ?? []).filter((f) => f.historico && !f.numero.startsWith('SALDO')).sort((a, b) => a.fecha.localeCompare(b.fecha)), [facs.data]);
   const ordenes = useMemo(() => (pgs.data ?? []).filter((p) => p.historico).sort((a, b) => a.fecha.localeCompare(b.fecha)), [pgs.data]);
-  const fs = facturas.filter((f) => pasa(f.fecha, f.proveedor, f.numero));
-  const os = ordenes.filter((p) => pasa(p.fecha, p.proveedor, p.numero));
+  const fs = facturas.filter((x) => pasa(x.fecha, x.proveedor, x.numero, x.detalle));
+  const os = ordenes.filter((p) => pasa(p.fecha, p.proveedor, p.numero, ...p.aplicaciones.map((a) => a.numero)));
   return (
     <>
       <Encabezado titulo="Históricos de APPLYSYS" descripcion="Las facturas de compra y las órdenes de pago de 2026 tal como están en APPLYSYS. Son de solo consulta: se corrigen en APPLYSYS y se vuelven a copiar." />
       <Selector2 opciones={{ facturas: `Facturas de compra (${facturas.length})`, ordenes: `Órdenes de pago (${ordenes.length})` }} valor={vista} alCambiar={setVista} />
-      {barra('Proveedor')}
+      <BarraFiltros f={f} placeholder="Proveedor, número o detalle" />
       {vista === 'facturas' ? (
         <Cargando cargando={facs.isLoading}>
           <Totales cantidad={fs.length} items={[['Total', fs.reduce((a, f) => a + signo(f.tipo) * Number(f.totalLocal), 0)]]} />
