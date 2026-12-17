@@ -51,7 +51,9 @@ export const rutaDePaso = (paso?: string) => (paso === 'alta_2fa' || paso === 'v
 export function ProveedorSesion({ children }: { children: ReactNode }) {
   const navegar = useNavigate();
   const qc = useQueryClient();
-  const [sociedadId, setSociedadId] = useState<string | null>(() => localStorageSeguro('sociedad'));
+  // 'todas' = el usuario eligió ver todas las sociedades; nada guardado = todavía no eligió
+  const [eleccion, setEleccion] = useState<string | null>(() => localStorageSeguro('sociedad'));
+  const sociedadId = eleccion === 'todas' ? null : eleccion;
 
   useEffect(() => {
     alPerderSesionHacer((paso) => {
@@ -70,9 +72,13 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     else if (yo.data && yo.data.paso !== 'listo') navegar(rutaDePaso(yo.data.paso), { replace: true });
   }, [yo.data, yo.error, navegar]);
 
-  const sociedad = sociedades.data?.find((s) => s.id === sociedadId) ?? null;
+  // Quien nunca eligió (otra computadora u otro navegador) arranca en la primera sociedad, no en "Todas":
+  // la contabilidad, el plan de facturación y las compras son de cada sociedad y sin elegir no muestran nada.
+  const activas = sociedades.data?.filter((s) => s.activa) ?? [];
+  const porDefecto = sociedadPorDefecto(eleccion, activas);
+  const sociedad = sociedades.data?.find((s) => s.id === (sociedadId ?? porDefecto)) ?? null;
   // Se fija en el render (no en un efecto) para que las consultas de las pantallas hijas ya salgan con la sociedad
-  fijarSociedad(sociedadId && (!sociedades.data || sociedad) ? sociedadId : null);
+  fijarSociedad(sociedad ? sociedad.id : sociedadId && !sociedades.data ? sociedadId : null);
 
   const valor = useMemo<ValorSesion | null>(() => {
     if (!yo.data || !listo || !modulos.data || !sociedades.data) return null;
@@ -83,8 +89,8 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
       sociedades: sociedades.data.filter((s) => s.activa),
       sociedad,
       elegirSociedad: (id) => {
-        setSociedadId(id);
-        guardarLocal('sociedad', id);
+        setEleccion(id ?? 'todas');
+        guardarLocal('sociedad', id ?? 'todas');
         fijarSociedad(id); // antes de volver a pedir los datos
         qc.invalidateQueries({ predicate: (q) => !['yo', 'navegacion', 'sociedades'].includes(String(q.queryKey[0])) });
       },
@@ -99,6 +105,12 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
 
   if (!valor) return <div className="grid min-h-screen place-items-center text-texto-suave">Cargando…</div>;
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
+}
+
+/** La sociedad con la que arranca quien nunca eligió una: la de Argentina o, si no hay, la primera. */
+export function sociedadPorDefecto(eleccion: string | null, activas: { id: string; pais: string }[]): string | null {
+  if (eleccion !== null || !activas.length) return null;
+  return (activas.find((s) => s.pais === 'AR') ?? activas[0]).id;
 }
 
 function localStorageSeguro(k: string): string | null {
