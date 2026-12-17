@@ -143,6 +143,8 @@ export interface PagoHistorico {
   razonSocial: string;
   numero: string | null;
   pagado: Decimal;
+  /** De qué cuentas salió la plata (banco, caja o cheque), como las formas de pago de APPLYSYS. */
+  medios: { cuentaCodigo: string; importe: Decimal; forma: 'transferencia' | 'cheque_propio' | 'cheque_tercero' | 'efectivo' }[];
   retenciones: Decimal;
   total: Decimal;
 }
@@ -244,7 +246,15 @@ export function historicosDelDiario(asientos: AsientoApplysys[]): Historicos {
       const numeroC = deuda.find((p) => p.numero)?.numero ?? null;
       if (esPago && neto.gt(0)) {
         const retenciones = ls.filter((l) => !esDeuda(l.cuentaCodigo) && new Decimal(l.haber).gt(0) && /^(115|217)/.test(l.cuentaCodigo)).reduce((x, l) => x.plus(l.haber), new Decimal(0));
-        r.pagos.push({ fecha: a.fecha, razonSocial: a.razonSocial, numero: numeroC ? `OP-${numeroC}` : null, pagado: neto.minus(retenciones), retenciones, total: neto });
+        // Lo acreditado que no es deuda ni retención es de dónde salió la plata
+        const medios = ls
+          .filter((l) => !esDeuda(l.cuentaCodigo) && new Decimal(l.haber).gt(l.debe) && !/^(115|217)/.test(l.cuentaCodigo))
+          .map((l) => {
+            const comp = limpiar(l.comprobante);
+            const forma = /terceros/i.test(comp) ? 'cheque_tercero' : /cheque/i.test(comp) ? 'cheque_propio' : l.cuentaCodigo.startsWith('111') && !/trans/i.test(comp) ? 'efectivo' : 'transferencia';
+            return { cuentaCodigo: l.cuentaCodigo, importe: new Decimal(l.haber).minus(l.debe), forma } as const;
+          });
+        r.pagos.push({ fecha: a.fecha, razonSocial: a.razonSocial, numero: numeroC ? `OP-${numeroC}` : null, pagado: neto.minus(retenciones), retenciones, total: neto, medios });
         continue;
       }
       const tipo = neto.gt(0) ? 'NC' : tipoCompra(compC) === 'ND' ? 'ND' : 'FC';

@@ -36,6 +36,20 @@ const esquemaCopia = z.object({
     })
     .optional(),
   aPagarHoy: z.array(z.object({ razonSocial: z.string().min(1), importe: z.coerce.number().finite() })).max(5000).optional(),
+  proveedoresCartera: z
+    .array(
+      z.object({
+        razonSocial: z.string().min(1),
+        razonSocialLegal: z.string().nullish(),
+        cuit: z.string().regex(/^\d{2}-\d{8}-\d$/).nullish(),
+        condicionIva: z.enum(['Responsable inscripto', 'Monotributo', 'Exento', 'Proveedor del exterior']).nullish(),
+        plazoPagoDias: z.number().int().min(0).max(365).nullish(),
+        inscriptoGanancias: z.boolean().nullish(),
+        email: z.string().email().nullish(),
+      }),
+    )
+    .max(3000)
+    .optional(),
 });
 
 @ApiTags('Contabilidad')

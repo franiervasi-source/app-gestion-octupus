@@ -1,4 +1,4 @@
-import { ButtonHTMLAttributes, forwardRef, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, useEffect, useRef } from 'react';
+import { ButtonHTMLAttributes, forwardRef, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, useEffect, useRef, useState } from 'react';
 import { ErrorApi } from '../lib/api';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -73,33 +73,63 @@ export interface Columna<T> {
   numerica?: boolean;
   ancho?: string;
 }
-export function Tabla<T>({ filas, columnas, clave, vacio, alClicFila }: { filas: T[]; columnas: Columna<T>[]; clave: (f: T) => string | number; vacio: ReactNode; alClicFila?: (f: T) => void }) {
+/** Páginas de una lista larga, como en APPLYSYS: "Página 1 de 4 (316 elementos)" con anterior y siguiente. */
+export function Paginador({ pagina, paginas, total, alCambiar }: { pagina: number; paginas: number; total: number; alCambiar: (p: number) => void }) {
+  if (paginas <= 1) return null;
+  const boton = 'h-9 min-w-9 rounded border border-linea bg-white px-3 text-sm hover:border-tinta disabled:opacity-40 disabled:hover:border-linea';
+  return (
+    <nav aria-label="Páginas" className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-texto-suave">
+      <span className="tabular-nums">Página {pagina + 1} de {paginas} ({total.toLocaleString('es-AR')} elementos)</span>
+      <span className="flex gap-2">
+        <button type="button" className={boton} disabled={pagina === 0} onClick={() => alCambiar(0)} aria-label="Primera página">«</button>
+        <button type="button" className={boton} disabled={pagina === 0} onClick={() => alCambiar(pagina - 1)}>Anterior</button>
+        <button type="button" className={boton} disabled={pagina >= paginas - 1} onClick={() => alCambiar(pagina + 1)}>Siguiente</button>
+        <button type="button" className={boton} disabled={pagina >= paginas - 1} onClick={() => alCambiar(paginas - 1)} aria-label="Última página">»</button>
+      </span>
+    </nav>
+  );
+}
+
+/** Página actual de una lista; vuelve a la primera cuando cambia la cantidad (por ejemplo, al filtrar). */
+export function usePaginas<T>(filas: T[], porPagina = 100) {
+  const [pagina, setPagina] = useState(0);
+  const paginas = Math.max(1, Math.ceil(filas.length / porPagina));
+  useEffect(() => setPagina(0), [filas.length]);
+  const actual = Math.min(pagina, paginas - 1);
+  return { visibles: filas.slice(actual * porPagina, (actual + 1) * porPagina), pagina: actual, paginas, total: filas.length, alCambiar: (p: number) => { setPagina(p); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+}
+
+export function Tabla<T>({ filas, columnas, clave, vacio, alClicFila, porPagina = 100 }: { filas: T[]; columnas: Columna<T>[]; clave: (f: T) => string | number; vacio: ReactNode; alClicFila?: (f: T) => void; porPagina?: number }) {
+  const { visibles, ...pag } = usePaginas(filas, porPagina);
   if (!filas.length) return <div className="rounded border border-dashed border-linea px-6 py-10 text-center text-texto-suave">{vacio}</div>;
   return (
-    <div className="overflow-x-auto rounded border border-linea bg-white">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-linea bg-superficie/60 text-left text-texto-suave">
-            {columnas.map((c) => (
-              <th key={c.titulo} scope="col" className={cx('px-3 py-2 font-medium', c.numerica && 'text-right')} style={{ width: c.ancho }}>
-                {c.titulo}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {filas.map((f) => (
-            <tr key={clave(f)} onClick={alClicFila ? () => alClicFila(f) : undefined} className={cx('border-b border-linea last:border-0', alClicFila && 'cursor-pointer hover:bg-tinta-50')}>
+    <>
+      <div className="overflow-x-auto rounded border border-linea bg-white">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-linea bg-superficie/60 text-left text-texto-suave">
               {columnas.map((c) => (
-                <td key={c.titulo} className={cx('px-3 py-2 align-top', c.numerica && 'text-right tabular-nums')}>
-                  {c.celda(f)}
-                </td>
+                <th key={c.titulo} scope="col" className={cx('px-3 py-2 font-medium', c.numerica && 'text-right')} style={{ width: c.ancho }}>
+                  {c.titulo}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {visibles.map((f) => (
+              <tr key={clave(f)} onClick={alClicFila ? () => alClicFila(f) : undefined} className={cx('border-b border-linea last:border-0', alClicFila && 'cursor-pointer hover:bg-tinta-50')}>
+                {columnas.map((c) => (
+                  <td key={c.titulo} className={cx('px-3 py-2 align-top', c.numerica && 'text-right tabular-nums')}>
+                    {c.celda(f)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Paginador {...pag} />
+    </>
   );
 }
 
@@ -131,5 +161,20 @@ export function Dialogo({ abierto, titulo, alCerrar, children, ancho = 'max-w-lg
         </div>
       )}
     </dialog>
+  );
+}
+
+/** Números de comprobantes en una celda: los dos primeros sin cortarse y "y N más"; el resto, al pasar el mouse. */
+export function Numeros({ numeros, vacio }: { numeros: (string | null | undefined)[]; vacio?: ReactNode }) {
+  const ns = numeros.filter((n): n is string => !!n);
+  if (!ns.length) return <>{vacio ?? null}</>;
+  const resto = ns.length - 2;
+  return (
+    <span title={ns.length > 2 ? ns.join(', ') : undefined} className="text-texto-suave">
+      {ns.slice(0, 2).map((n, i) => (
+        <span key={n + i} className="block whitespace-nowrap tabular-nums">{n}</span>
+      ))}
+      {resto > 0 && <span className="block text-xs">y {resto} más</span>}
+    </span>
   );
 }

@@ -124,3 +124,73 @@ export function leerArchivoErp(nombre: string, filas: unknown[][]): ArchivoErp {
   }
   return { tipo: 'desconocido', archivo: nombre };
 }
+
+// ───────────── Copia de APPLYSYS: "Comprobantes a Pagar" y cartera de proveedores ─────────────
+
+const textoCelda = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
+const filaDeTitulos = (filas: unknown[][], ...titulos: RegExp[]) => filas.findIndex((f) => titulos.every((t) => f.some((c) => t.test(textoCelda(c)))));
+const columna = (titulos: unknown[], t: RegExp) => titulos.findIndex((c) => t.test(textoCelda(c)));
+
+/**
+ * Lee el Excel de "Comprobantes a Pagar" de APPLYSYS (botón de Excel de esa grilla) y suma lo que se le debe hoy a
+ * cada proveedor. El proveedor viene como "CODIGO - NOMBRE"; se usa el nombre, que es como figura en el diario.
+ */
+export function leerComprobantesAPagar(filas: unknown[][]): { porProveedor: { razonSocial: string; importe: number }[]; comprobantes: number; total: number } {
+  const i = filaDeTitulos(filas, /^proveedor$/i, /importe a pagar/i);
+  if (i < 0) throw new Error('No parece el Excel de "Comprobantes a Pagar": faltan las columnas Proveedor e Importe a Pagar.');
+  const cProv = columna(filas[i], /^proveedor$/i);
+  const cImp = columna(filas[i], /importe a pagar/i);
+  const suma = new Map<string, number>();
+  let comprobantes = 0;
+  for (const f of filas.slice(i + 1)) {
+    const prov = textoCelda(f[cProv]).replace(/^\S+\s+-\s+/, '');
+    if (!prov) continue; // fila de totales del pie o vacía
+    const imp = aNumero(f[cImp]);
+    suma.set(prov, Math.round(((suma.get(prov) ?? 0) + imp) * 100) / 100);
+    comprobantes++;
+  }
+  const porProveedor = [...suma].map(([razonSocial, importe]) => ({ razonSocial, importe }));
+  return { porProveedor, comprobantes, total: Math.round(porProveedor.reduce((a, x) => a + x.importe, 0) * 100) / 100 };
+}
+
+const IVA_APPLYSYS: Record<string, string> = {
+  'IVA RESPONSABLE INSCRIPTO': 'Responsable inscripto',
+  'RESPONSABLE MONOTRIBUTISTA': 'Monotributo',
+  'IVA EXENTO': 'Exento',
+  LIBERADO: 'Exento',
+  'CLIENTE DEL EXTERIOR': 'Proveedor del exterior',
+};
+
+/** CUIT con guiones; vacío o 00-00000000-0 queda sin CUIT. */
+export function cuitApplysys(v: unknown): string | null {
+  const d = String(v ?? '').replace(/\D/g, '');
+  if (d.length !== 11 || /^0+$/.test(d)) return null;
+  return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`;
+}
+
+/** Lee el Excel de la cartera de proveedores de APPLYSYS: CUIT, razón social, IVA, plazo de pago y si está inscripto en Ganancias. */
+export function leerCarteraProveedores(filas: unknown[][]) {
+  const i = filaDeTitulos(filas, /^ProveedorRazonSocial$/i, /^Cuit$/i);
+  if (i < 0) throw new Error('No parece el Excel de la cartera de proveedores: faltan las columnas ProveedorRazonSocial y Cuit.');
+  const t = filas[i];
+  const c = (n: RegExp) => columna(t, n);
+  const [cNom, cLegal, cCuit, cIva, cPago, cGan, cWeb] = [c(/^ProveedorRazonSocial$/i), c(/^RazonSocial1$/i), c(/^Cuit$/i), c(/^IvaCondicion$/i), c(/^CondicionPago$/i), c(/^Ganancias$/i), c(/^Internet$/i)];
+  return filas
+    .slice(i + 1)
+    .map((f) => {
+      const pago = textoCelda(f[cPago]).toUpperCase();
+      const dias = /CONTADO/.test(pago) ? 0 : Number(pago.match(/(\d+)\s*DIAS/)?.[1] ?? NaN);
+      const web = textoCelda(f[cWeb]);
+      const gan = textoCelda(f[cGan]).toLowerCase();
+      return {
+        razonSocial: textoCelda(f[cNom]),
+        razonSocialLegal: textoCelda(f[cLegal]) || null,
+        cuit: cuitApplysys(f[cCuit]),
+        condicionIva: IVA_APPLYSYS[textoCelda(f[cIva]).toUpperCase()] ?? null,
+        plazoPagoDias: Number.isFinite(dias) && dias <= 365 ? dias : null,
+        inscriptoGanancias: gan === 'si' ? true : gan === 'no' ? false : null,
+        email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(web) ? web : null,
+      };
+    })
+    .filter((x) => x.razonSocial && x.razonSocial.toLowerCase() !== 'unico');
+}

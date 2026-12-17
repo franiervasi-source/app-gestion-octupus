@@ -37,7 +37,11 @@ Mientras no se delegue el dominio, la app responde en direcciones provisorias de
 - Si el envío falla, nadie con código por email puede ingresar. Para destrabar a un administrador: Systems Manager → Run command en el principal → `docker compose exec -T db psql -U octupus -c "update usuarios set segundo_factor='totp', mfa_activo=false where email='...'"`; en el próximo ingreso da de alta la app autenticadora.
 
 ## Copia de 2026 desde APPLYSYS (hasta el pase)
-1. Traer el libro diario de APPLYSYS a Datos del ERP (Excel o, para pocos días, leído de Impuestos y Contabilidad → Contabilidad General → Libro Diario). La importación reemplaza el rango de fechas.
-2. Leer en APPLYSYS → Compras → Proveedor → Comprobante a Pagar lo que se debe hoy a cada proveedor.
-3. `POST /api/contabilidad/copiar-applysys` (permiso contabilidad:aprobar, sociedad Pizquiz) con `plan` (Plan de Cuentas de APPLYSYS), `saldosIniciales.clientes` (Saldo Anterior al 01/01/2026 de cada cliente) y `aPagarHoy`.
-4. Verificar: sumas y saldos contra el diario de APPLYSYS, saldo de cada cliente contra su Resumen de Cuenta y de cada proveedor contra Comprobantes a Pagar.
+Se hace desde la app, en Contabilidad › Datos del ERP (permiso contabilidad:aprobar, sociedad Pizquiz):
+1. **Libro diario:** en APPLYSYS, Libro Diario con Desde 01/01/2026 y Hasta hoy, botón de Excel. Subirlo en "Subir archivos" e importarlo (reemplaza el rango de fechas; tiene que decir que cuadra).
+2. **Comprobantes a Pagar:** en APPLYSYS, Proveedores › Comprobantes a Pagar, Desde dos años atrás (el máximo que acepta) hasta hoy, botón de Excel. Subirlo en "Copiar APPLYSYS a la contabilidad" y controlar que el total sea igual al pie de la grilla.
+3. **Cartera de proveedores (opcional):** el Excel de la cartera; completa CUIT, razón social, IVA, plazo e inscripción en Ganancias de los proveedores sin CUIT.
+4. Tildar "Reemplaza la copia anterior" y "Copiar a la contabilidad". La app reusa de la copia anterior el plan de cuentas completo, el nombre de APPLYSYS de cada cliente y los saldos de clientes al 31/12/2025.
+5. **Verificar:** el debe y el haber que informa contra el total del libro diario de APPLYSYS; el saldo de cada cliente contra su Resumen de Cuenta y de cada proveedor (incluidos los de la pestaña Sueldos) contra Comprobantes a Pagar. Si aparecen "clientes nuevos", revisar que no sean uno existente con otro nombre.
+
+La primera copia (16/12) se hizo por API con el plan de APPLYSYS (grid.xlsx) y los saldos de clientes al 31/12/2025; quedaron guardados. Por API sigue disponible `POST /api/contabilidad/copiar-applysys` con `aPagarHoy` y, opcionales, `plan`, `clientes`, `saldosIniciales` y `proveedoresCartera`.

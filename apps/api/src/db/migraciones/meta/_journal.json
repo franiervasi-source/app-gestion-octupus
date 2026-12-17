@@ -211,6 +211,13 @@
       "when": 1797447688621,
       "tag": "0029_proveedores_sueldos",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797530065550,
+      "tag": "0030_clientes_nombre_applysys",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useState } from 'react';
 import { BarraFiltros, FiltroOpciones, useFiltros } from '../../componentes/Filtros';
-import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
+import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla, Numeros } from '../../componentes/ui';
 import { api } from '../../lib/api';
 import type { CuentaTesoreria } from '../../lib/caja';
 import { fecha, hoyIso, numero } from '../../lib/formato';
@@ -9,6 +9,7 @@ import { useSesion } from '../../lib/sesion';
 import type { Proveedor } from './Compras';
 
 type Forma = 'transferencia' | 'cheque_propio' | 'cheque_tercero' | 'efectivo';
+const COLUMNAS_FORMA: Record<Forma, string> = { transferencia: 'Transferencia', cheque_propio: 'Cheque', cheque_tercero: 'Cheque 3ro', efectivo: 'Efectivo' };
 const FORMAS: Record<Forma, string> = { transferencia: 'Transferencia', cheque_propio: 'Cheque propio', cheque_tercero: 'Cheque de terceros', efectivo: 'Efectivo' };
 interface Medio { forma: Forma; cuentaTesoreriaId: string; cuenta: string; importe: string; acreditacion: string | null; numeroCheque: string | null; comentario: string | null }
 interface Pago { id: string; proveedor: string; numero: string | null; fecha: string; pagado: string; retGanancias: string; retIva: string; retIibb: string; retSuss: string; observaciones: string | null; historico: boolean; anulado: boolean; aplicaciones: { facturaCompraId: string; numero: string; importe: string }[]; medios: Medio[] }
@@ -45,15 +46,13 @@ export function Pagos() {
         vacio={q.data?.length ? 'Ninguna orden coincide con los filtros.' : 'No hay órdenes de pago.'}
         columnas={[
           { titulo: 'Emisión', celda: (p) => fecha(p.fecha) },
-          { titulo: 'Orden de pago', celda: (p) => <>{p.numero}{p.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}{p.anulado && <span className="ml-2"><Insignia>Anulada</Insignia></span>}</> },
+          { titulo: 'Orden de pago', celda: (p) => <><span className="whitespace-nowrap">{p.numero}</span>{p.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}{p.anulado && <span className="ml-2"><Insignia>Anulada</Insignia></span>}</> },
           { titulo: 'Proveedor', celda: (p) => p.proveedor },
           { titulo: 'Total', numerica: true, celda: (p) => numero(Number(p.pagado) + ret(p)) },
           { titulo: 'Retenciones', numerica: true, celda: (p) => celda(ret(p)) },
-          { titulo: 'Transferencia', numerica: true, celda: (p) => celda(por(p, 'transferencia')) },
-          { titulo: 'Cheque', numerica: true, celda: (p) => celda(por(p, 'cheque_propio')) },
-          { titulo: 'Cheque 3ro', numerica: true, celda: (p) => celda(por(p, 'cheque_tercero')) },
-          { titulo: 'Efectivo', numerica: true, celda: (p) => celda(por(p, 'efectivo')) },
-          { titulo: 'Cancela', celda: (p) => p.aplicaciones.map((a) => a.numero).join(', ') || <span className="text-atencion">Sin aplicar</span> },
+          // Una columna por forma de pago, como en APPLYSYS, solo las que aparecen en la lista
+          ...(Object.entries(COLUMNAS_FORMA) as [Forma, string][]).filter(([f]) => f === 'transferencia' || filas.some((p) => por(p, f))).map(([f, titulo]) => ({ titulo, numerica: true, celda: (p: Pago) => celda(por(p, f)) })),
+          { titulo: 'Cancela', celda: (p) => <Numeros numeros={p.aplicaciones.map((a) => a.numero)} vacio={<span className="text-atencion">Sin aplicar</span>} /> },
         ]}
       />
       <Dialogo abierto={nuevo} titulo="Nueva orden de pago" alCerrar={() => setNuevo(false)} ancho="max-w-3xl">

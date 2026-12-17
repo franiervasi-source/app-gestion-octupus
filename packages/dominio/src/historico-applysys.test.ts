@@ -103,5 +103,7 @@ describe('copia de 2026 desde APPLYSYS', () => {
     expect(h.compras.find((c) => c.razonSocial === 'SUELDOSPQ')?.total.toFixed(2)).toBe('32505603.00');
     expect(h.pagos.find((p) => p.razonSocial.startsWith('MEDICUS'))).toMatchObject({ retenciones: expect.anything() });
     expect(h.pagos.find((p) => p.razonSocial.startsWith('MEDICUS'))!.retenciones.toFixed(2)).toBe('36897.89');
+    // De dónde salió la plata: el banco, como la transferencia de APPLYSYS
+    expect(h.pagos.find((p) => p.razonSocial.startsWith('MEDICUS'))!.medios.map((m) => [m.cuentaCodigo, m.forma, m.importe.toFixed(2)])).toEqual([['1120', 'transferencia', '1903529.93']]);
   });
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useMemo, useState } from 'react';
-import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla } from '../../componentes/ui';
+import { Aviso, Boton, Campo, Dialogo, Encabezado, Entrada, Insignia, mensajeDeError, Selector, Tabla, Numeros } from '../../componentes/ui';
 import { BarraFiltros, useFiltros } from '../../componentes/Filtros';
 import { api } from '../../lib/api';
 import { fecha, hoyIso, numero } from '../../lib/formato';
@@ -40,7 +40,7 @@ export function Cobros() {
           { titulo: 'Forma', celda: (c) => c.formaPago },
           { titulo: 'Recibido', numerica: true, celda: (c) => numero(c.recibido) },
           { titulo: 'Retenciones', numerica: true, celda: (c) => numero(retenciones(c)) },
-          { titulo: 'Aplicado a', celda: (c) => c.aplicaciones.map((a) => a.numero).join(', ') || <span className="text-atencion">Sin aplicar</span> },
+          { titulo: 'Aplicado a', celda: (c) => <Numeros numeros={c.aplicaciones.map((a) => a.numero)} vacio={<span className="text-atencion">Sin aplicar</span>} /> },
         ]}
       />
       <Dialogo abierto={nuevo} titulo="Registrar cobro" alCerrar={() => setNuevo(false)} ancho="max-w-2xl">

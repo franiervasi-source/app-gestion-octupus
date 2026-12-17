@@ -74,6 +74,31 @@ describe('copia de 2026 desde APPLYSYS', () => {
     expect(d.every((x) => x.origen === 'applysys')).toBe(true);
   });
 
+  it('se repite desde la app solo con el diario, lo que se debe hoy y la cartera de proveedores', async () => {
+    // El cliente se renombró en la app: igual se lo reconoce por su nombre de APPLYSYS
+    const cli = ((await a.get('/api/ventas/clientes')).body as { id: string; nombre: string; nombreApplysys: string }[]).find((c) => c.nombre === 'EDENOR')!;
+    expect(cli.nombreApplysys).toBe('EDENOR');
+    expect((await a.patch(`/api/ventas/clientes/${cli.id}`, { nombre: 'Edenor' })).status).toBe(200);
+    // Con el banco dado de alta, las órdenes de pago copiadas dicen de dónde salió la plata
+    expect((await S(a.post('/api/caja/cuentas', { nombre: 'Banco BBVA', tipo: 'banco', moneda: 'ARS' }))).status).toBe(201);
+    const r = await S(a.post('/api/contabilidad/copiar-applysys', {
+      aPagarHoy: [],
+      proveedoresCartera: [{ razonSocial: 'DALIA, JAVIER RICARDO', razonSocialLegal: 'Dalia Javier Ricardo', cuit: '20-25144030-2', condicionIva: 'Responsable inscripto', plazoPagoDias: 0, inscriptoGanancias: true }],
+    }));
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ asientos: 5, clientesCreados: [], proveedoresCompletados: 1, saldoInicialClientesSinAsignar: '0.00' });
+    expect(r.body.debe).toBe(r.body.haber);
+    // Se reusaron el plan completo (el rubro sigue activo) y el saldo del cliente al 31/12/2025
+    const plan2 = (await S(a.get('/api/contabilidad/cuentas'))).body as { codigo: string; activo: boolean }[];
+    expect(plan2.find((c) => c.codigo === '1')?.activo).toBe(true);
+    expect(Number((await a.get(`/api/ventas/cuenta-corriente/${cli.id}`)).body.saldo)).toBeCloseTo(0, 2);
+    const prov = ((await S(a.get('/api/compras/proveedores'))).body as { nombre: string; identificacionFiscal: string; plazoPagoDias: number }[]).find((p) => p.nombre.startsWith('DALIA'))!;
+    expect(prov).toMatchObject({ identificacionFiscal: '20-25144030-2', plazoPagoDias: 0 });
+    expect(r.body.mediosCopiados).toBe(1);
+    const op = ((await S(a.get('/api/compras/pagos'))).body as { numero: string; medios: { forma: string; importe: string; cuenta: string }[] }[]).find((p) => p.numero === 'OP-400020999')!;
+    expect(op.medios).toMatchObject([{ forma: 'transferencia', importe: '421.00', cuenta: expect.stringMatching(/BBVA/) }]);
+  });
+
   it('se puede repetir (reemplaza la copia anterior) y no se puede después de operar en la app', async () => {
     const r = await S(a.post('/api/contabilidad/copiar-applysys', { plan, saldosIniciales: { clientes: [{ razonSocial: 'EDENOR', importe: 1000 }] }, aPagarHoy: [] }));
     expect(r.status).toBe(201);

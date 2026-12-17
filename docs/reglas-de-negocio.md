@@ -197,3 +197,9 @@ Juan Ignacio pidió ver lo mismo en la app y en APPLYSYS: libro diario desde el 
 - La marca "Es de sueldos" está en la ficha del proveedor; se puede poner a cualquier otro.
 - En la copia de APPLYSYS, para estos tres la factura es lo acreditado en su cuenta y el pago lo debitado. Las facturas de AFIP debitan y acreditan 21713 por lo mismo: pasan al proveedor AFIP las retenciones practicadas en las órdenes de pago. Las retenciones de las órdenes a otros proveedores siguen siendo retenciones, no deuda con AFIP.
 - Saldos al 31/12/2025: Sueldos 34.209.404,95 y Cargas sociales 19.358.277,80 (iguales a la apertura de APPLYSYS); AFIP Ret. Ganancias 368.527,04.
+
+## Copia de APPLYSYS desde la app
+- Contabilidad › Datos del ERP › "Copiar APPLYSYS a la contabilidad": usa el libro diario importado, el Excel de "Comprobantes a Pagar" (obligatorio) y la cartera de proveedores (opcional). Solo quien tiene contabilidad:aprobar.
+- Cada cliente guarda su nombre de APPLYSYS (por ejemplo AMX (CLARO)PQ es Claro): la copia lo reconoce aunque se lo renombre en la app.
+- Al repetir la copia se reusan el plan de cuentas completo y los saldos de los clientes al 31/12/2025 de la copia anterior.
+- La cartera completa solo proveedores sin CUIT (no pisa lo cargado a mano) y no cambia si se les retiene: la columna Ganancias de APPLYSYS dice si está inscripto, no si se le retiene.

@@ -215,6 +215,8 @@ export const clientes = pgTable(
     sociedadId: uuid('sociedad_id').notNull().references(() => sociedades.id),
     nombre: text('nombre').notNull(), // como se lo nombra en el día a día (Gantt)
     razonSocial: text('razon_social'),
+    /** Cómo se llama en APPLYSYS (por ejemplo AMX (CLARO)PQ): la copia de APPLYSYS lo usa para reconocerlo. */
+    nombreApplysys: text('nombre_applysys'),
     identificacionFiscal: text('identificacion_fiscal'), // CUIT, RFC, NIT
     condicionIva: text('condicion_iva'), // RI, Exento, Exterior...
     email: text('email'),
