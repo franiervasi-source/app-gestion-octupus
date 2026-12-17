@@ -206,19 +206,23 @@ function CopiarApplysys() {
   const diario = (imp.data ?? []).filter((x) => x.tipo === 'diario').sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
   const [aPagar, setAPagar] = useState<ReturnType<typeof leerComprobantesAPagar> | null>(null);
   const [cartera, setCartera] = useState<ReturnType<typeof leerCarteraProveedores> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Un error por archivo: leer uno no borra el aviso del otro
+  const [error, setError] = useState<{ aPagar?: string; cartera?: string }>({});
   const [entendido, setEntendido] = useState(false);
   const leer = async (f: File | undefined, cual: 'aPagar' | 'cartera') => {
-    if (!f) return;
-    setError(null);
+    if (cual === 'aPagar') setAPagar(null);
+    else setCartera(null);
+    setError((e) => ({ ...e, [cual]: undefined }));
     m.reset();
+    if (!f) return;
     try {
       const { default: leerExcel } = await import('read-excel-file');
       const filas = (await leerExcel(f)) as unknown[][];
       if (cual === 'aPagar') setAPagar(leerComprobantesAPagar(filas));
       else setCartera(leerCarteraProveedores(filas));
     } catch (e) {
-      setError(e instanceof Error && !/read-excel/i.test(e.message) ? e.message : 'No se pudo leer el archivo. Tiene que ser el Excel (.xlsx) exportado de APPLYSYS.');
+      const propio = e instanceof Error && /^No parece/.test(e.message);
+      setError((x) => ({ ...x, [cual]: propio ? (e as Error).message : 'No se pudo leer el archivo. Tiene que ser el Excel (.xlsx) exportado de APPLYSYS, sin cambios.' }));
     }
   };
   const m = useMutation({
@@ -242,16 +246,17 @@ function CopiarApplysys() {
           <label className="font-medium" htmlFor="a-pagar">2. Comprobantes a Pagar (obligatorio)</label>
           <p className="mb-2 text-texto-suave">En APPLYSYS: Proveedores › Comprobantes a Pagar, Desde dos años atrás hasta hoy, botón de Excel. Sirve para que la cuenta corriente de cada proveedor termine igual que allá.</p>
           <input id="a-pagar" type="file" accept=".xlsx" className={archivo} onChange={(e) => leer(e.target.files?.[0], 'aPagar')} />
+          {error.aPagar && <p role="alert" className="mt-2 text-negativo">{error.aPagar}</p>}
           {aPagar && <p className="mt-2">{numero(aPagar.comprobantes, 0)} comprobantes de {aPagar.porProveedor.length} proveedores por <b className="tabular-nums">$ {numero(aPagar.total)}</b>. Fijate que sea el mismo total que el pie de la grilla en APPLYSYS.</p>}
         </li>
         <li>
           <label className="font-medium" htmlFor="cartera">3. Cartera de proveedores (opcional)</label>
           <p className="mb-2 text-texto-suave">Completa CUIT, razón social, condición de IVA, plazo de pago e inscripción en Ganancias de los proveedores que todavía no tienen CUIT. No cambia si se les retiene: eso se marca en la app.</p>
           <input id="cartera" type="file" accept=".xlsx" className={archivo} onChange={(e) => leer(e.target.files?.[0], 'cartera')} />
+          {error.cartera && <p role="alert" className="mt-2 text-negativo">{error.cartera}</p>}
           {cartera && <p className="mt-2">{numero(cartera.length, 0)} proveedores, {numero(cartera.filter((c) => c.cuit).length, 0)} con CUIT.</p>}
         </li>
       </ol>
-      {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
       {m.isError && <div className="mt-3"><Aviso tipo="error">{mensajeDeError(m.error)}</Aviso></div>}
       {m.data && (
         <div className="mt-3">

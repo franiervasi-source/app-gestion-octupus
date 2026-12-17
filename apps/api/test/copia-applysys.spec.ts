@@ -79,6 +79,8 @@ describe('copia de 2026 desde APPLYSYS', () => {
     const cli = ((await a.get('/api/ventas/clientes')).body as { id: string; nombre: string; nombreApplysys: string }[]).find((c) => c.nombre === 'EDENOR')!;
     expect(cli.nombreApplysys).toBe('EDENOR');
     expect((await a.patch(`/api/ventas/clientes/${cli.id}`, { nombre: 'Edenor' })).status).toBe(200);
+    // Con el banco dado de alta, las órdenes de pago copiadas dicen de dónde salió la plata
+    expect((await S(a.post('/api/caja/cuentas', { nombre: 'Banco BBVA', tipo: 'banco', moneda: 'ARS' }))).status).toBe(201);
     const r = await S(a.post('/api/contabilidad/copiar-applysys', {
       aPagarHoy: [],
       proveedoresCartera: [{ razonSocial: 'DALIA, JAVIER RICARDO', razonSocialLegal: 'Dalia Javier Ricardo', cuit: '20-25144030-2', condicionIva: 'Responsable inscripto', plazoPagoDias: 0, inscriptoGanancias: true }],
@@ -92,6 +94,9 @@ describe('copia de 2026 desde APPLYSYS', () => {
     expect(Number((await a.get(`/api/ventas/cuenta-corriente/${cli.id}`)).body.saldo)).toBeCloseTo(0, 2);
     const prov = ((await S(a.get('/api/compras/proveedores'))).body as { nombre: string; identificacionFiscal: string; plazoPagoDias: number }[]).find((p) => p.nombre.startsWith('DALIA'))!;
     expect(prov).toMatchObject({ identificacionFiscal: '20-25144030-2', plazoPagoDias: 0 });
+    expect(r.body.mediosCopiados).toBe(1);
+    const op = ((await S(a.get('/api/compras/pagos'))).body as { numero: string; medios: { forma: string; importe: string; cuenta: string }[] }[]).find((p) => p.numero === 'OP-400020999')!;
+    expect(op.medios).toMatchObject([{ forma: 'transferencia', importe: '421.00', cuenta: expect.stringMatching(/BBVA/) }]);
   });
 
   it('se puede repetir (reemplaza la copia anterior) y no se puede después de operar en la app', async () => {

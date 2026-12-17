@@ -444,12 +444,19 @@ export class CopiaApplysysService {
       if (plan.get(codigo)) await tx.update(proveedores).set({ cuentaGastoId: plan.get(codigo)!.id }).where(eq(proveedores.id, proveedorId));
     }
     const pagosIds: { id: string; proveedorId: string; fecha: string; total: Decimal }[] = [];
+    // La cuenta contable de cada banco o caja de la app, para saber de cuál salió cada pago de APPLYSYS
+    const tesoreriaDe = new Map<string, string>();
+    for (const t of await tx.select().from(cuentasTesoreria).where(eq(cuentasTesoreria.sociedadId, sociedadId))) if (t.cuentaContableId && !tesoreriaDe.has(t.cuentaContableId)) tesoreriaDe.set(t.cuentaContableId, t.id);
+    let mediosCopiados = 0;
     for (const p of h.pagos) {
       const proveedorId = await proveedorDe(p.razonSocial);
+      const medios = p.medios.map((m) => ({ ...m, tesoreria: plan.get(m.cuentaCodigo) ? tesoreriaDe.get(plan.get(m.cuentaCodigo)!.id) : undefined })).filter((m) => m.tesoreria);
       const [x] = await tx
         .insert(pagos)
-        .values({ sociedadId, proveedorId, numero: p.numero, fecha: p.fecha, pagado: s2(p.pagado), retGanancias: s2(p.retenciones), observaciones: 'Copiado de APPLYSYS', historico: true })
+        .values({ sociedadId, proveedorId, numero: p.numero, fecha: p.fecha, pagado: s2(p.pagado), retGanancias: s2(p.retenciones), cuentaTesoreriaId: medios[0]?.tesoreria ?? null, observaciones: 'Copiado de APPLYSYS', historico: true })
         .returning({ id: pagos.id });
+      for (const m of medios) await tx.insert(pagosMedios).values({ pagoId: x.id, forma: m.forma, cuentaTesoreriaId: m.tesoreria!, importe: s2(m.importe), acreditacion: p.fecha, comentario: 'Copiado de APPLYSYS' });
+      mediosCopiados += medios.length;
       pagosIds.push({ id: x.id, proveedorId, fecha: p.fecha, total: p.total });
     }
     let aplicacionesPagos = 0;
@@ -469,6 +476,7 @@ export class CopiaApplysysService {
       pagos: h.pagos.length,
       aplicacionesCobros,
       aplicacionesPagos,
+      mediosCopiados,
       cuotasAsignadas,
       clientesCreados,
       proveedoresCreados: proveedoresCreados.length,

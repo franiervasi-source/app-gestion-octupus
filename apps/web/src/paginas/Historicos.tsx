@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 import { BarraFiltros, useFiltros } from '../componentes/Filtros';
-import { Encabezado, Tabla } from '../componentes/ui';
+import { Encabezado, Tabla, Numeros } from '../componentes/ui';
 import { api } from '../lib/api';
 import { fecha, numero } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
@@ -89,7 +89,7 @@ export function HistoricosVentas() {
               { titulo: 'Recibido', numerica: true, celda: (c) => numero(c.recibido) },
               { titulo: 'Retenciones', numerica: true, celda: (c) => (sumaRet(c) ? numero(sumaRet(c)) : '') },
               { titulo: 'Total', numerica: true, celda: (c) => numero(Number(c.recibido) + sumaRet(c)) },
-              { titulo: 'Cancela', celda: (c) => <span className="text-texto-suave">{c.aplicaciones.map((a) => a.numero).join(', ')}</span> },
+              { titulo: 'Cancela', celda: (c) => <Numeros numeros={c.aplicaciones.map((a) => a.numero)} /> },
             ]}
           />
         </Cargando>
@@ -147,7 +147,7 @@ export function HistoricosCompras() {
               { titulo: 'Pagado', numerica: true, celda: (p) => numero(p.pagado) },
               { titulo: 'Retenciones', numerica: true, celda: (p) => (sumaRet(p) ? numero(sumaRet(p)) : '') },
               { titulo: 'Total', numerica: true, celda: (p) => numero(Number(p.pagado) + sumaRet(p)) },
-              { titulo: 'Cancela', celda: (p) => <span className="text-texto-suave">{p.aplicaciones.map((a) => a.numero).join(', ')}</span> },
+              { titulo: 'Cancela', celda: (p) => <Numeros numeros={p.aplicaciones.map((a) => a.numero)} /> },
             ]}
           />
         </Cargando>

@@ -61,7 +61,8 @@ export function FormFacturaCompra({ alListo }: { alListo: () => void }) {
   const set = (k: keyof typeof d) => ({ value: d[k], onChange: (e: { target: { value: string } }) => setD((v) => ({ ...v, [k]: e.target.value })) });
   const comp = COMPROBANTES.find((c) => c.id === d.comprobante)!;
   const prov = provs.data?.find((p) => p.id === d.proveedorId);
-  const cuentasGasto = useMemo(() => (plan.data ?? []).filter((c) => c.imputable && c.activo && (c.codigo.startsWith('5') || c.codigo.startsWith('1.2'))), [plan.data]);
+  // Gastos (5…) y bienes de uso: 123… en el plan de APPLYSYS, 1.2… en el plan base
+  const cuentasGasto = useMemo(() => (plan.data ?? []).filter((c) => c.imputable && c.activo && (c.codigo.startsWith('5') || c.codigo.startsWith('123') || c.codigo.startsWith('1.2'))), [plan.data]);
 
   // Factura C o B: el IVA no se discrimina, así que la línea entra como no gravada
   const tasaPorDefecto = comp.letra === 'C' || comp.letra === 'B' || comp.letra === 'E' ? 'no_gravado' : '21';
