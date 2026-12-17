@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aFecha, aNumero, leerArchivoErp } from './erp';
+import { aFecha, aNumero, leerArchivoErp, leerCarteraProveedores, leerComprobantesAPagar } from './erp';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -43,5 +43,38 @@ describe('archivos del ERP', () => {
     expect(ventas).toMatchObject({ tipo: 'iva', libro: 'ventas', total: 121 });
     expect(leerArchivoErp('Mayores.xlsx', [['Cuenta', 'Descripcion', 'Fecha', 'Asiento', 'Debe', 'Haber', 'Saldo']]).tipo).toBe('mayor');
     expect(leerArchivoErp('otro.xlsx', [['a', 'b']]).tipo).toBe('desconocido');
+  });
+});
+
+describe('Excel de APPLYSYS para la copia', () => {
+  it('suma lo que se le debe a cada proveedor en "Comprobantes a Pagar"', () => {
+    const filas = [
+      ['Comprobantes a Pagar'],
+      ['Vto.', 'Fecha', 'Días', 'Nivel 1', 'Proveedor', 'Comprobante', 'Total $', 'Cuota', 'Importe a Pagar'],
+      ['30/06/2026', '30/06/2026', 169, '', 'IMPPQ0002 - AFIP RET GCIAS PQ', 'FC - C - 100062026', '2.092.207,80', 1, '2.092.207,80'],
+      ['21/07/2026', '21/07/2026', 148, '', 'IMPPQ0002 - AFIP RET GCIAS PQ', 'FC - C - 121072026', 69171.95, 1, 69171.95],
+      ['01/12/2026', '01/12/2026', 15, '', 'P0012281 - BAKER MCKENZIE SC', 'OP - 400020912', '1.588.999,70', 1, '-1.588.999,70'],
+      ['', '', '', '', '', '', '', '', '572.380,05'],
+    ];
+    const r = leerComprobantesAPagar(filas);
+    expect(r.comprobantes).toBe(3);
+    expect(r.porProveedor).toEqual([{ razonSocial: 'AFIP RET GCIAS PQ', importe: 2161379.75 }, { razonSocial: 'BAKER MCKENZIE SC', importe: -1588999.7 }]);
+    expect(r.total).toBe(572380.05);
+    expect(() => leerComprobantesAPagar([['Fecha', 'Cliente']])).toThrow(/Comprobantes a Pagar/);
+  });
+
+  it('lee la cartera de proveedores con CUIT, IVA, plazo y Ganancias', () => {
+    const filas = [
+      ['ProveedorCodigo', 'ProveedorRazonSocial', 'RazonSocial1', 'Internet', 'CondicionPago', 'IvaCondicion', 'Cuit', 'Ganancias'],
+      ['Unico', 'Unico', 'Unico', '', 'CONTADO', 'IVA RESPONSABLE INSCRIPTO', '', 'Si'],
+      ['P1', 'MEDICUS SOCIEDAD ANONIMA', 'Medicus S.A.', 'pagos@medicus.com.ar', 'CONTADO', 'IVA RESPONSABLE INSCRIPTO', '30546771314', 'Si'],
+      ['P2', 'TIVIT ARGENTINA S.R.L.', 'Tivit Argentina S.R.L.', 'www.tivit.com', '30 DIAS FECHA FACTURA', 'IVA RESPONSABLE INSCRIPTO', '30-65753556-3', 'Si'],
+      ['P3', 'AFIP RET GCIAS PQ', '', '', 'CONTADO', 'RESPONSABLE MONOTRIBUTISTA', '00-00000000-0', 'No'],
+    ];
+    expect(leerCarteraProveedores(filas)).toEqual([
+      { razonSocial: 'MEDICUS SOCIEDAD ANONIMA', razonSocialLegal: 'Medicus S.A.', cuit: '30-54677131-4', condicionIva: 'Responsable inscripto', plazoPagoDias: 0, inscriptoGanancias: true, email: 'pagos@medicus.com.ar' },
+      { razonSocial: 'TIVIT ARGENTINA S.R.L.', razonSocialLegal: 'Tivit Argentina S.R.L.', cuit: '30-65753556-3', condicionIva: 'Responsable inscripto', plazoPagoDias: 30, inscriptoGanancias: true, email: null },
+      { razonSocial: 'AFIP RET GCIAS PQ', razonSocialLegal: null, cuit: null, condicionIva: 'Monotributo', plazoPagoDias: 0, inscriptoGanancias: false, email: null },
+    ]);
   });
 });

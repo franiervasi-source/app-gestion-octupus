@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso, Boton, Campo, Encabezado, Entrada, Insignia, Selector, mensajeDeError } from '../../componentes/ui';
 import { api } from '../../lib/api';
-import { CATEGORIAS_ERP, leerArchivoErp, type ArchivoErp } from '../../lib/erp';
+import { CATEGORIAS_ERP, leerArchivoErp, leerCarteraProveedores, leerComprobantesAPagar, type ArchivoErp } from '../../lib/erp';
 import { fecha, fechaHora, numero } from '../../lib/formato';
 import { useSesion } from '../../lib/sesion';
 
@@ -28,6 +28,7 @@ export function DatosErp() {
         acciones={<Link to="/gestion?fuente=erp" className="text-sm text-tinta hover:underline">Ver el EERR contable</Link>}
       />
       {editable && <Importar />}
+      {puede('contabilidad:aprobar') && <CopiarApplysys />}
       <Historial />
       <Agrupacion editable={editable} />
       <LibrosIva />
@@ -189,6 +190,83 @@ function LibrosIva() {
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+interface ResultadoCopia { asientos: number; desde: string; hasta: string; debe: string; haber: string; ventas: number; cobros: number; compras: number; pagos: number; clientesCreados: string[]; proveedoresCreados: number; proveedoresCompletados: number }
+
+/**
+ * Copia de APPLYSYS a la contabilidad de la app (la que se repite hasta el pase del 31/12): usa el libro diario ya
+ * importado arriba, más lo que APPLYSYS muestra a pagar hoy y, si se sube, la cartera de proveedores.
+ */
+function CopiarApplysys() {
+  const qc = useQueryClient();
+  const imp = useQuery({ queryKey: ['erp-importaciones'], queryFn: () => api<Importacion[]>('/erp/importaciones') });
+  const diario = (imp.data ?? []).filter((x) => x.tipo === 'diario').sort((a, b) => b.hasta.localeCompare(a.hasta))[0];
+  const [aPagar, setAPagar] = useState<ReturnType<typeof leerComprobantesAPagar> | null>(null);
+  const [cartera, setCartera] = useState<ReturnType<typeof leerCarteraProveedores> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [entendido, setEntendido] = useState(false);
+  const leer = async (f: File | undefined, cual: 'aPagar' | 'cartera') => {
+    if (!f) return;
+    setError(null);
+    m.reset();
+    try {
+      const { default: leerExcel } = await import('read-excel-file');
+      const filas = (await leerExcel(f)) as unknown[][];
+      if (cual === 'aPagar') setAPagar(leerComprobantesAPagar(filas));
+      else setCartera(leerCarteraProveedores(filas));
+    } catch (e) {
+      setError(e instanceof Error && !/read-excel/i.test(e.message) ? e.message : 'No se pudo leer el archivo. Tiene que ser el Excel (.xlsx) exportado de APPLYSYS.');
+    }
+  };
+  const m = useMutation({
+    mutationFn: () => api<ResultadoCopia>('/contabilidad/copiar-applysys', { cuerpo: { aPagarHoy: aPagar!.porProveedor, ...(cartera ? { proveedoresCartera: cartera } : {}) } }),
+    onSuccess: () => {
+      setEntendido(false);
+      qc.invalidateQueries({ predicate: (x) => ['conta', 'ventas', 'compras', 'caja', 'erp', 'gestion'].some((p) => String(x.queryKey[0]).startsWith(p)) });
+    },
+  });
+  const archivo = 'block w-full text-sm file:mr-3 file:rounded file:border-0 file:bg-tinta file:px-3 file:py-1.5 file:text-white';
+  return (
+    <section className="mb-8 rounded-lg border border-linea bg-white p-4" aria-labelledby="copiar-applysys">
+      <h2 id="copiar-applysys" className="mb-1 font-semibold">Copiar APPLYSYS a la contabilidad</h2>
+      <p className="mb-4 text-sm text-texto-suave">Arma el libro diario de la app y los comprobantes históricos (facturas, recibos, compras y órdenes de pago) igual que en APPLYSYS. Reemplaza la copia anterior. Se repite hasta el pase; el 31/12, con todo cerrado en APPLYSYS, es la última.</p>
+      <ol className="space-y-4 text-sm">
+        <li>
+          <p className="font-medium">1. Libro diario de 2026</p>
+          <p className="text-texto-suave">{diario ? <>Importado hasta el {fecha(diario.hasta)} ({diario.archivo ?? 'sin nombre'}). Si hay días nuevos, subilos arriba en “Subir archivos”.</> : <span className="text-negativo">Todavía no se importó: subilo arriba en “Subir archivos”.</span>}</p>
+        </li>
+        <li>
+          <label className="font-medium" htmlFor="a-pagar">2. Comprobantes a Pagar (obligatorio)</label>
+          <p className="mb-2 text-texto-suave">En APPLYSYS: Proveedores › Comprobantes a Pagar, Desde dos años atrás hasta hoy, botón de Excel. Sirve para que la cuenta corriente de cada proveedor termine igual que allá.</p>
+          <input id="a-pagar" type="file" accept=".xlsx" className={archivo} onChange={(e) => leer(e.target.files?.[0], 'aPagar')} />
+          {aPagar && <p className="mt-2">{numero(aPagar.comprobantes, 0)} comprobantes de {aPagar.porProveedor.length} proveedores por <b className="tabular-nums">$ {numero(aPagar.total)}</b>. Fijate que sea el mismo total que el pie de la grilla en APPLYSYS.</p>}
+        </li>
+        <li>
+          <label className="font-medium" htmlFor="cartera">3. Cartera de proveedores (opcional)</label>
+          <p className="mb-2 text-texto-suave">Completa CUIT, razón social, condición de IVA, plazo de pago e inscripción en Ganancias de los proveedores que todavía no tienen CUIT. No cambia si se les retiene: eso se marca en la app.</p>
+          <input id="cartera" type="file" accept=".xlsx" className={archivo} onChange={(e) => leer(e.target.files?.[0], 'cartera')} />
+          {cartera && <p className="mt-2">{numero(cartera.length, 0)} proveedores, {numero(cartera.filter((c) => c.cuit).length, 0)} con CUIT.</p>}
+        </li>
+      </ol>
+      {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
+      {m.isError && <div className="mt-3"><Aviso tipo="error">{mensajeDeError(m.error)}</Aviso></div>}
+      {m.data && (
+        <div className="mt-3">
+          <Aviso tipo={m.data.debe === m.data.haber ? 'ok' : 'error'}>
+            <span className="block">Copiados {numero(m.data.asientos, 0)} asientos del {fecha(m.data.desde)} al {fecha(m.data.hasta)}: debe $ {numero(m.data.debe)}, haber $ {numero(m.data.haber)}. Compará el total con el libro diario de APPLYSYS.</span>
+            <span className="block">{m.data.ventas} comprobantes de venta, {m.data.cobros} recibos, {m.data.compras} facturas de compra y {m.data.pagos} órdenes de pago.</span>
+            {m.data.clientesCreados.length > 0 && <span className="block">Clientes nuevos: {m.data.clientesCreados.join(', ')}. Revisá si alguno ya existía con otro nombre.</span>}
+            {(m.data.proveedoresCreados > 0 || m.data.proveedoresCompletados > 0) && <span className="block">{m.data.proveedoresCreados} proveedores nuevos; {m.data.proveedoresCompletados} completados con la cartera.</span>}
+          </Aviso>
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-4">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={entendido} onChange={(e) => setEntendido(e.target.checked)} /> Reemplaza la copia anterior de APPLYSYS</label>
+        <Boton onClick={() => m.mutate()} ocupado={m.isPending} disabled={!diario || !aPagar || !entendido}>Copiar a la contabilidad</Boton>
+      </div>
     </section>
   );
 }

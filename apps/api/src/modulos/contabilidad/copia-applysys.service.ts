@@ -39,6 +39,8 @@ export interface OpcionesCopia {
    * proveedor se calcula para que su cuenta corriente termine igual que en APPLYSYS. Reemplaza saldosIniciales.proveedores.
    */
   aPagarHoy?: { razonSocial: string; importe: number }[];
+  /** Cartera de proveedores de APPLYSYS: completa CUIT, razón social, IVA, plazo y Ganancias de los que no los tienen. */
+  proveedoresCartera?: { razonSocial: string; razonSocialLegal?: string | null; cuit?: string | null; condicionIva?: string | null; plazoPagoDias?: number | null; inscriptoGanancias?: boolean | null; email?: string | null }[];
 }
 
 /** Cuentas automáticas de la app con las cuentas de APPLYSYS de Pizquiz. */
@@ -96,6 +98,21 @@ export class CopiaApplysysService {
   async copiar(tx: Tx, sociedadId: string, op: OpcionesCopia = {}) {
     const ajenos = await tx.select({ n: sql<number>`count(*)` }).from(asientos).where(and(eq(asientos.sociedadId, sociedadId), sql`${asientos.origen} not in ('applysys')`, eq(asientos.anulado, false)));
     if (Number(ajenos[0].n) > 0) throw new BadRequestException('La contabilidad de la app ya tiene asientos propios: la copia de APPLYSYS se hace antes de empezar a operar');
+
+    // Al repetir la copia (como el 31/12) se reusa lo de la copia anterior que no cambia: el plan completo y los
+    // saldos de los clientes al 31/12/2025. Así se puede copiar desde la app subiendo solo los Excel de APPLYSYS.
+    const [previa] = await tx.select({ n: sql<number>`count(*)` }).from(asientos).where(and(eq(asientos.sociedadId, sociedadId), eq(asientos.origen, 'applysys')));
+    if (Number(previa.n) > 0) {
+      if (!op.plan) op = { ...op, plan: (await tx.select().from(cuentas).where(and(eq(cuentas.sociedadId, sociedadId), eq(cuentas.activo, true)))).map((c) => ({ codigo: c.codigo, nombre: c.nombre, imputable: c.imputable })) };
+      if (!op.saldosIniciales?.clientes) {
+        const saldos = await tx
+          .select({ tipo: comprobantes.tipo, total: comprobantes.total, nombre: clientes.nombre, nombreApplysys: clientes.nombreApplysys })
+          .from(comprobantes)
+          .innerJoin(clientes, eq(clientes.id, comprobantes.clienteId))
+          .where(and(eq(comprobantes.sociedadId, sociedadId), eq(comprobantes.historico, true), sql`${comprobantes.numero} like 'SALDO-2025%'`));
+        op = { ...op, saldosIniciales: { ...op.saldosIniciales, clientes: saldos.map((x) => ({ razonSocial: x.nombreApplysys ?? x.nombre, importe: Number(x.total) * (x.tipo === 'NC' ? -1 : 1) })) } };
+      }
+    }
 
     // ── 1. Plan de cuentas de APPLYSYS ──
     const planErp = await tx.select().from(erpCuentas).where(eq(erpCuentas.sociedadId, sociedadId));
@@ -174,6 +191,12 @@ export class CopiaApplysysService {
     // ── 4. Comprobantes históricos ──
     const h = historicosDelDiario(grupos);
     const resultado = await this.historicos(tx, sociedadId, h, op, plan);
+    const proveedoresCompletados = await this.completarProveedores(tx, sociedadId, op.proveedoresCartera ?? []);
+    const [tot] = await tx
+      .select({ debe: sql<string>`coalesce(sum(${asientosLineas.debe}), 0)`, haber: sql<string>`coalesce(sum(${asientosLineas.haber}), 0)` })
+      .from(asientosLineas)
+      .innerJoin(asientos, eq(asientos.id, asientosLineas.asientoId))
+      .where(and(eq(asientos.sociedadId, sociedadId), eq(asientos.origen, 'applysys')));
     return {
       cuentas: planApplysys.size,
       cuentasBaseDesactivadas: base.length,
@@ -182,8 +205,39 @@ export class CopiaApplysysService {
       hasta: lineas.at(-1)?.fecha ?? null,
       aperturaDeudores: h.aperturaDeudores.toFixed(2),
       aperturaProveedores: h.aperturaProveedores.toFixed(2),
+      debe: new Decimal(tot.debe).toFixed(2),
+      haber: new Decimal(tot.haber).toFixed(2),
+      proveedoresCompletados,
       ...resultado,
     };
+  }
+
+  /**
+   * Completa los proveedores con la cartera de APPLYSYS (por el nombre de APPLYSYS). Solo los que todavía no tienen
+   * CUIT, para no pisar lo que alguien cargó a mano. La retención de Ganancias no se toca: se define en la app.
+   */
+  private async completarProveedores(tx: Tx, sociedadId: string, cartera: NonNullable<OpcionesCopia['proveedoresCartera']>) {
+    if (!cartera.length) return 0;
+    const porNombre = new Map(cartera.map((c) => [normal(c.razonSocial), c]));
+    let n = 0;
+    for (const p of await tx.select().from(proveedores).where(eq(proveedores.sociedadId, sociedadId))) {
+      if (p.identificacionFiscal) continue;
+      const c = porNombre.get(normal(p.nombre)) ?? (p.razonSocial ? porNombre.get(normal(p.razonSocial)) : undefined);
+      if (!c) continue;
+      await tx
+        .update(proveedores)
+        .set({
+          ...(c.cuit ? { identificacionFiscal: c.cuit } : {}),
+          ...(c.razonSocialLegal ? { razonSocial: c.razonSocialLegal } : {}),
+          ...(c.condicionIva ? { condicionIva: c.condicionIva } : {}),
+          ...(c.plazoPagoDias !== null && c.plazoPagoDias !== undefined ? { plazoPagoDias: c.plazoPagoDias } : {}),
+          ...(c.inscriptoGanancias !== null && c.inscriptoGanancias !== undefined ? { inscriptoGanancias: c.inscriptoGanancias } : {}),
+          ...(c.email && !p.email ? { email: c.email } : {}),
+        })
+        .where(eq(proveedores.id, p.id));
+      n++;
+    }
+    return n;
   }
 
   /** Borra los asientos copiados y los comprobantes históricos (con sus aplicaciones). */
@@ -222,6 +276,9 @@ export class CopiaApplysysService {
     const cls = await tx.select().from(clientes).where(eq(clientes.sociedadId, sociedadId));
     const porNombre = new Map(cls.map((c) => [normal(c.nombre), c.id]));
     for (const c of cls) if (c.razonSocial) porNombre.set(normal(c.razonSocial), c.id);
+    // El nombre de APPLYSYS guardado manda: "AMX (CLARO)PQ" es Claro aunque la razón social sea otra
+    for (const c of cls) if (c.nombreApplysys) porNombre.set(normal(c.nombreApplysys), c.id);
+    const conNombreApplysys = new Set(cls.filter((c) => c.nombreApplysys).map((c) => c.id));
     const alias = new Map((op.clientes ?? []).map((c) => [normal(c.razonSocial), c]));
     const clientesCreados: string[] = [];
     const clienteDe = async (razonOriginal: string) => {
@@ -229,12 +286,16 @@ export class CopiaApplysysService {
       const a = alias.get(normal(razon));
       const id = porNombre.get(normal(a?.nombre ?? razon)) ?? porNombre.get(normal(razon));
       if (id) {
+        if (!conNombreApplysys.has(id) && razonOriginal) {
+          await tx.update(clientes).set({ nombreApplysys: razonOriginal }).where(eq(clientes.id, id));
+          conNombreApplysys.add(id);
+        }
         if (a?.cuit || a?.razonSocialLegal) await tx.update(clientes).set({ ...(a.cuit ? { identificacionFiscal: a.cuit } : {}), ...(a.razonSocialLegal ? { razonSocial: a.razonSocialLegal } : {}) }).where(and(eq(clientes.id, id), sql`${clientes.identificacionFiscal} is null`));
         return id;
       }
       const [n] = await tx
         .insert(clientes)
-        .values({ sociedadId, nombre: a?.nombre ?? razon, razonSocial: a?.razonSocialLegal ?? razon, identificacionFiscal: a?.cuit ?? null, monedaFacturacion: 'ARS', condicionIva: 'Responsable inscripto' })
+        .values({ sociedadId, nombre: a?.nombre ?? razon, razonSocial: a?.razonSocialLegal ?? razon, nombreApplysys: razonOriginal || null, identificacionFiscal: a?.cuit ?? null, monedaFacturacion: 'ARS', condicionIva: 'Responsable inscripto' })
         .returning();
       porNombre.set(normal(n.nombre), n.id);
       porNombre.set(normal(razon), n.id);
