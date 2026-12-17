@@ -37,6 +37,9 @@ Anular un comprobante requiere el permiso *Aprobar y cerrar*.
 ## Cobros
 *Registrar cobro*: cliente, fecha, **la cuenta donde entró** (se elige de la lista de cuentas de Caja y bancos, y el asiento va a esa cuenta), lo que entró y las retenciones. Abajo se listan las facturas con saldo para aplicar el cobro; *Repartir automáticamente* lo distribuye de la más vieja a la más nueva. Si entró más que lo facturado (subió el dólar), la factura queda "Falta ND por diferencia de cambio" hasta que se cargue la nota de débito. Al cargar el cobro, la app muestra el importe de esa nota de débito (o de crédito, si bajó el dólar): neto e IVA 21 %, listo para emitir.
 
+## Históricos APPLYSYS
+Las facturas que emitimos y los recibos de 2026 copiados de APPLYSYS, de solo consulta (si algo está mal, se corrige en APPLYSYS y se vuelve a copiar). Tienen la marca APPLYSYS también en Comprobantes y Cobros.
+
 ## Cuenta corriente
 Todos los movimientos de un cliente en pesos con el saldo acumulado.
 

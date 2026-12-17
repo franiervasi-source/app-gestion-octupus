@@ -43,7 +43,7 @@ export function FacturasRecibidas() {
         vacio="No hay facturas cargadas."
         columnas={[
           { titulo: 'Fecha', celda: (x) => fecha(x.fecha) },
-          { titulo: 'Comprobante', celda: (x) => <span className="tabular-nums">{x.tipo} {x.letra} {x.numero}</span> },
+          { titulo: 'Comprobante', celda: (x) => <span className="whitespace-nowrap tabular-nums">{x.tipo} {x.letra} {x.numero}</span> },
           { titulo: 'Proveedor', celda: (x) => x.proveedor },
           { titulo: 'Total', numerica: true, celda: (x) => moneda(x.total, x.moneda) },
           { titulo: 'Vence', celda: (x) => fecha(x.vencimiento) },

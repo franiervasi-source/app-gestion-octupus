@@ -1,9 +1,11 @@
 # Contabilidad
 
-Siempre trabaja sobre la sociedad elegida arriba a la derecha. Se entra desde el inicio con **Libro diario**, **Sumas y saldos**, **Libro IVA Ventas** o **Plan de cuentas**.
+Siempre trabaja sobre la sociedad elegida arriba a la derecha. Se entra desde el menú de la izquierda (Finanzas) con **Libro diario**, **Sumas y saldos**, **Libro IVA Ventas** o **Plan de cuentas**.
 
 ## Libro diario
 Los asientos en orden, numerados por ejercicio. Las facturas, notas y cobros de Ventas generan su asiento solos al guardarse. *Contabilizar comprobantes pendientes* genera los asientos de lo cargado antes de activar la contabilidad.
+
+Para buscar, como en APPLYSYS: el texto encuentra por descripción (incluida la razón social), detalle, cuenta, número de asiento o importe (escrito con o sin puntos: 91512,30 o 91.512,30); además se filtra por cuenta y por origen (Ventas, Cobro, Compras, Pago, Manual, APPLYSYS). Van de a 100 asientos por página.
 
 *Nuevo asiento*: fecha, descripción y líneas (cuenta, debe o haber, detalle). Solo se puede guardar cuando el debe es igual al haber.
 
