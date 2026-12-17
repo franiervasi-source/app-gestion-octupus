@@ -39,7 +39,7 @@ export function Comprobantes() {
         vacio="No hay comprobantes cargados."
         columnas={[
           { titulo: 'Fecha', celda: (c) => fecha(c.fecha) },
-          { titulo: 'Comprobante', celda: (c) => <><span className="tabular-nums">{c.tipo} {c.letra} {c.numero}</span>{c.fce && <span className="ml-2"><Insignia tono="tinta">FCE</Insignia></span>}{c.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}{c.anulado && <span className="ml-2"><Insignia>Anulado</Insignia></span>}</> },
+          { titulo: 'Comprobante', celda: (c) => <><span className="whitespace-nowrap tabular-nums">{c.tipo} {c.letra} {c.numero}</span>{c.fce && <span className="ml-2"><Insignia tono="tinta">FCE</Insignia></span>}{c.historico && <span className="ml-2"><Insignia>APPLYSYS</Insignia></span>}{c.anulado && <span className="ml-2"><Insignia>Anulado</Insignia></span>}</> },
           { titulo: 'Cliente', celda: (c) => c.cliente },
           { titulo: 'Total', numerica: true, celda: (c) => moneda(c.total, c.moneda) },
           { titulo: 'En pesos', numerica: true, celda: (c) => numero(c.totalLocal) },
