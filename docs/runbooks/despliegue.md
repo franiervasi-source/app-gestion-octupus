@@ -43,5 +43,6 @@ Se hace desde la app, en Contabilidad › Datos del ERP (permiso contabilidad:ap
 3. **Cartera de proveedores (opcional):** el Excel de la cartera; completa CUIT, razón social, IVA, plazo e inscripción en Ganancias de los proveedores sin CUIT.
 4. Tildar "Reemplaza la copia anterior" y "Copiar a la contabilidad". La app reusa de la copia anterior el plan de cuentas completo, el nombre de APPLYSYS de cada cliente y los saldos de clientes al 31/12/2025.
 5. **Verificar:** el debe y el haber que informa contra el total del libro diario de APPLYSYS; el saldo de cada cliente contra su Resumen de Cuenta y de cada proveedor (incluidos los de la pestaña Sueldos) contra Comprobantes a Pagar. Si aparecen "clientes nuevos", revisar que no sean uno existente con otro nombre.
+6. Después de la última copia (31/12/2026): Contabilidad › Configuración y cierre › "Cerrar ejercicio" 2026 (cierre y apertura como APPLYSYS). Si hay que volver a copiar, antes "Deshacer cierre".
 
 La primera copia (16/12) se hizo por API con el plan de APPLYSYS (grid.xlsx) y los saldos de clientes al 31/12/2025; quedaron guardados. Por API sigue disponible `POST /api/contabilidad/copiar-applysys` con `aPagarHoy` y, opcionales, `plan`, `clientes`, `saldosIniciales` y `proveedoresCartera`.

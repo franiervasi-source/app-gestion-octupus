@@ -177,3 +177,23 @@ export function asientoDePago(p: { pagado: Decimal.Value; retGanancias: Decimal.
   if (ret.gt(0)) lineas.push({ cuentaId: m.retenciones_a_depositar, debe: '0', haber: ret.toFixed(2), detalle: det });
   return lineas;
 }
+
+/**
+ * Cierre y apertura del ejercicio como en APPLYSYS (opción B, decisión de Juan Ignacio del 21/12/2026): el asiento de
+ * cierre cancela el saldo de todas las cuentas al 31/12 y el de apertura del 01/01 las vuelve a abrir con el mismo
+ * saldo, incluidas las de resultado (no hay refundición contra Resultado del ejercicio). Los dos asientos suman cero
+ * en el mayor: el saldo de cada cuenta sigue igual después del cambio de ejercicio.
+ */
+export function cierreYApertura(lineas: { cuentaId: string; debe: Decimal.Value; haber: Decimal.Value }[]): { cierre: LineaAsiento[]; apertura: LineaAsiento[] } {
+  const cierre: LineaAsiento[] = [];
+  const apertura: LineaAsiento[] = [];
+  for (const f of sumasYSaldos(lineas)) {
+    const s = f.debe.minus(f.haber).toDecimalPlaces(2);
+    if (s.isZero()) continue;
+    const deudor = s.gt(0);
+    const v = s.abs().toFixed(2);
+    apertura.push({ cuentaId: f.cuentaId, debe: deudor ? v : '0.00', haber: deudor ? '0.00' : v });
+    cierre.push({ cuentaId: f.cuentaId, debe: deudor ? '0.00' : v, haber: deudor ? v : '0.00' });
+  }
+  return { cierre, apertura };
+}
