@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asientoDeCobro, asientoDeComprobante, asientoDeFacturaCompra, asientoDePago, contraasiento, type MapaCuentas, saldoNatural, sumasYSaldos, totales, validarAsiento } from './contabilidad';
+import { asientoDeCobro, asientoDeComprobante, asientoDeFacturaCompra, asientoDePago, cierreYApertura, contraasiento, type MapaCuentas, saldoNatural, sumasYSaldos, totales, validarAsiento } from './contabilidad';
 
 const M: MapaCuentas = { deudores_ventas: 'DEU', ventas: 'VTA', ventas_exterior: 'VTAE', iva_debito: 'IVA', dif_cambio_positiva: 'DIF', banco: 'BCO', ret_iva: 'RIVA', ret_ganancias: 'RGAN', ret_suss: 'RSUSS', ret_iibb: 'RIIBB', proveedores: 'PROV', iva_credito: 'IVACF', percepcion_iva: 'PIVA', percepcion_iibb: 'PIIBB', retenciones_a_depositar: 'SICORE' };
 
@@ -71,5 +71,34 @@ describe('compras', () => {
     const l = asientoDePago({ pagado: 1000, retGanancias: 0, retIva: 0, retIibb: 0, retSuss: 0, numero: 'OP-2', proveedor: 'X', medios: [{ cuentaBancoId: 'BBVA', importe: 600 }, { cuentaBancoId: 'CAJA', importe: 150 }, { cuentaBancoId: 'BBVA', importe: 250 }] }, M);
     expect(validarAsiento(l)).toEqual([]);
     expect(l.map((x) => [x.cuentaId, x.haber])).toEqual([['PROV', '0'], ['BBVA', '850.00'], ['CAJA', '150.00']]);
+  });
+});
+
+describe('cierre y apertura del ejercicio (como APPLYSYS)', () => {
+  const lineas = [
+    { cuentaId: 'banco', debe: 1000, haber: 300 },
+    { cuentaId: 'proveedores', debe: 50, haber: 250 },
+    { cuentaId: 'ventas', debe: 0, haber: 900 },
+    { cuentaId: 'sueldos', debe: 400, haber: 0 },
+    { cuentaId: 'saldada', debe: 100, haber: 100 },
+  ];
+
+  it('la apertura repite el saldo de cada cuenta, también las de resultado, y el cierre lo cancela', () => {
+    const { cierre, apertura } = cierreYApertura(lineas);
+    expect(apertura).toEqual([
+      { cuentaId: 'banco', debe: '700.00', haber: '0.00' },
+      { cuentaId: 'proveedores', debe: '0.00', haber: '200.00' },
+      { cuentaId: 'ventas', debe: '0.00', haber: '900.00' },
+      { cuentaId: 'sueldos', debe: '400.00', haber: '0.00' },
+    ]);
+    expect(cierre).toEqual(apertura.map((l) => ({ cuentaId: l.cuentaId, debe: l.haber, haber: l.debe })));
+  });
+
+  it('los dos asientos balancean y no cambian el saldo de ninguna cuenta', () => {
+    const { cierre, apertura } = cierreYApertura(lineas);
+    expect(validarAsiento(cierre)).toEqual([]);
+    expect(validarAsiento(apertura)).toEqual([]);
+    const despues = sumasYSaldos([...lineas, ...cierre, ...apertura]);
+    for (const f of sumasYSaldos(lineas)) expect(despues.find((d) => d.cuentaId === f.cuentaId)!.debe.minus(despues.find((d) => d.cuentaId === f.cuentaId)!.haber).toFixed(2)).toBe(f.debe.minus(f.haber).toFixed(2));
   });
 });

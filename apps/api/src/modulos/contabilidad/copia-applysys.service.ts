@@ -97,7 +97,11 @@ export class CopiaApplysysService {
 
   async copiar(tx: Tx, sociedadId: string, op: OpcionesCopia = {}) {
     const ajenos = await tx.select({ n: sql<number>`count(*)` }).from(asientos).where(and(eq(asientos.sociedadId, sociedadId), sql`${asientos.origen} not in ('applysys')`, eq(asientos.anulado, false)));
-    if (Number(ajenos[0].n) > 0) throw new BadRequestException('La contabilidad de la app ya tiene asientos propios: la copia de APPLYSYS se hace antes de empezar a operar');
+    if (Number(ajenos[0].n) > 0) {
+      const [cierre] = await tx.select({ ejercicio: asientos.ejercicio }).from(asientos).where(and(eq(asientos.sociedadId, sociedadId), eq(asientos.origen, 'cierre'), eq(asientos.anulado, false)));
+      if (cierre) throw new BadRequestException(`El ejercicio ${cierre.ejercicio} está cerrado: reabrilo (Contabilidad › Configuración) antes de volver a copiar APPLYSYS`);
+      throw new BadRequestException('La contabilidad de la app ya tiene asientos propios: la copia de APPLYSYS se hace antes de empezar a operar');
+    }
 
     // Al repetir la copia (como el 31/12) se reusa lo de la copia anterior que no cambia: el plan completo y los
     // saldos de los clientes al 31/12/2025. Así se puede copiar desde la app subiendo solo los Excel de APPLYSYS.

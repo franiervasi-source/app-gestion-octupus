@@ -115,3 +115,52 @@ describe('cobros con cuenta de tesorería', () => {
     expect(d.body.at(-1)!.lineas[0]).toMatchObject({ codigo: banco.codigo, debe: '1210.00' });
   });
 });
+
+describe('cierre del ejercicio como APPLYSYS (opción B)', () => {
+  const anio = Number(hoy.slice(0, 4));
+  type Fila = { codigo: string; saldoDeudor: string; saldoAcreedor: string };
+  const saldos = async (desde: string, hasta: string) => {
+    const r = (await S(a.get(`/api/contabilidad/sumas-y-saldos?desde=${desde}&hasta=${hasta}`))) as unknown as { body: Fila[] };
+    return Object.fromEntries(r.body.map((f) => [f.codigo, `${f.saldoDeudor}/${f.saldoAcreedor}`]));
+  };
+
+  it('cierra al 31/12 y reabre al 01/01 todas las cuentas, también las de resultado', async () => {
+    await S(a.put('/api/contabilidad/cierre', { cerradoHasta: `${anio}-01-01` }));
+    const antes = await saldos('2000-01-01', `${anio}-12-31`);
+    const r = (await S(a.post('/api/contabilidad/cierre-ejercicio', { ejercicio: anio }))) as unknown as { status: number; body: { cierre: { fecha: string; lineas: number }; apertura: { fecha: string; lineas: number; numero: number }; cerradoHasta: string } };
+    expect(r.status).toBe(201);
+    expect(r.body.cierre.fecha).toBe(`${anio}-12-31`);
+    expect(r.body.apertura).toMatchObject({ fecha: `${anio + 1}-01-01`, numero: 1 });
+    expect(r.body.apertura.lineas).toBe(r.body.cierre.lineas);
+    expect(r.body.cerradoHasta).toBe(`${anio}-12-31`);
+    // Sumas y saldos del año sin el asiento de cierre, y la apertura trae los mismos saldos (con ventas y gastos)
+    expect(await saldos('2000-01-01', `${anio}-12-31`)).toEqual(antes);
+    const apertura = await saldos(`${anio + 1}-01-01`, `${anio + 1}-01-01`);
+    expect(apertura).toEqual(antes);
+    expect(Object.keys(apertura).some((c) => c.startsWith('4'))).toBe(true);
+    const d = (await S(a.get(`/api/contabilidad/diario?desde=${anio}-12-31&hasta=${anio + 1}-01-01`))) as unknown as { body: { origen: string; descripcion: string }[] };
+    expect(d.body.map((x) => x.origen)).toEqual(['cierre', 'apertura']);
+  });
+
+  it('no se cierra dos veces ni entran asientos del año cerrado', async () => {
+    const otra = (await S(a.post('/api/contabilidad/cierre-ejercicio', { ejercicio: anio }))) as unknown as { status: number; body: { mensaje: string } };
+    expect(otra.status).toBe(400);
+    expect(otra.body.mensaje).toContain('ya está cerrado');
+    const tarde = (await S(a.post('/api/contabilidad/asientos', { fecha: `${anio}-12-31`, descripcion: 'Tarde', lineas: [{ cuentaId: id('1.1.01.10'), debe: 1 }, { cuentaId: id('3.1.02'), haber: 1 }] }))) as unknown as { status: number };
+    expect(tarde.status).toBe(400);
+  });
+
+  it('se puede deshacer mientras el ejercicio nuevo no tenga otros asientos', async () => {
+    const r = (await S(a.post('/api/contabilidad/reabrir-ejercicio', { ejercicio: anio }))) as unknown as { status: number };
+    expect(r.status).toBe(201);
+    const d = (await S(a.get(`/api/contabilidad/diario?desde=${anio}-12-31&hasta=${anio + 1}-01-01`))) as unknown as { body: unknown[] };
+    expect(d.body).toHaveLength(0);
+    expect(((await S(a.get('/api/contabilidad/cierre'))) as unknown as { body: { cerradoHasta: string | null } }).body.cerradoHasta).toBeNull();
+    // Con un asiento del año nuevo ya no se deshace
+    await S(a.post('/api/contabilidad/cierre-ejercicio', { ejercicio: anio }));
+    await S(a.post('/api/contabilidad/asientos', { fecha: `${anio + 1}-01-02`, descripcion: 'Aporte', lineas: [{ cuentaId: id('1.1.01.10'), debe: 1 }, { cuentaId: id('3.1.02'), haber: 1 }] }));
+    const no = (await S(a.post('/api/contabilidad/reabrir-ejercicio', { ejercicio: anio }))) as unknown as { status: number; body: { mensaje: string } };
+    expect(no.status).toBe(400);
+    expect(no.body.mensaje).toContain('ya tiene asientos');
+  });
+});

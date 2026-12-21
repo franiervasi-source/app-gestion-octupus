@@ -182,6 +182,21 @@ export class ContabilidadController {
     return this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => this.copia.copiar(tx, s, b));
   }
 
+  /** Cierre del ejercicio como APPLYSYS: asiento de cierre al 31/12 y de apertura al 01/01 con todas las cuentas. */
+  @Post('cierre-ejercicio')
+  @RequierePermiso('contabilidad:aprobar')
+  cerrarEjercicio(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(z.object({ ejercicio: z.number().int().min(2020).max(2100) }))) b: { ejercicio: number }) {
+    const s = this.sociedad(u, soc, 'contabilidad:aprobar');
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => this.conta.cerrarEjercicio(tx, s, b.ejercicio));
+  }
+
+  @Post('reabrir-ejercicio')
+  @RequierePermiso('contabilidad:aprobar')
+  reabrirEjercicio(@Usuario() u: UsuarioSesion, @Ip() ip: string, @SociedadElegida() soc: string | undefined, @Body(new ValidarZod(z.object({ ejercicio: z.number().int().min(2020).max(2100) }))) b: { ejercicio: number }) {
+    const s = this.sociedad(u, soc, 'contabilidad:aprobar');
+    return this.dbs.transaccion({ usuarioId: u.id, ip }, (tx) => this.conta.reabrirEjercicio(tx, s, b.ejercicio));
+  }
+
   @Get('cierre')
   @RequierePermiso('contabilidad:ver')
   async cierre(@Usuario() u: UsuarioSesion, @SociedadElegida() soc?: string) {

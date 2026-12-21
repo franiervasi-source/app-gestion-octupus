@@ -26,5 +26,7 @@ Las cuentas en negrita agrupan; los asientos van a las de detalle. Se pueden agr
 ## Configuración y cierre
 A qué cuentas van los asientos automáticos y hasta qué fecha está cerrada la contabilidad. Con un período cerrado no se pueden cargar asientos, facturas ni cobros con fecha anterior. Requiere el permiso *Aprobar y cerrar*.
 
+**Cierre del ejercicio.** Se elige el año y se toca "Cerrar ejercicio" y después "Confirmar". Como en APPLYSYS, la app arma el asiento de cierre al 31/12 (deja todas las cuentas en cero) y el de apertura al 01/01 (las vuelve a abrir con el mismo saldo, también ventas y gastos), y cierra la contabilidad hasta el 31/12. "Deshacer cierre" borra los dos asientos mientras el año nuevo no tenga otros; hace falta, por ejemplo, para volver a copiar APPLYSYS.
+
 ## Para el estudio contable
 El rol **Estudio contable** ve y descarga: libro diario, mayor, sumas y saldos, IVA ventas, retenciones sufridas, ventas, compras, caja y los datos de RRHH (sueldos incluidos) para liquidar. Todas las descargas abren en Excel.

@@ -218,6 +218,13 @@
       "when": 1797530065550,
       "tag": "0030_clientes_nombre_applysys",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797530066550,
+      "tag": "0031_cierre_ejercicio",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { asientoDeCobro, asientoDeComprobante, type ClaveCuenta, CLAVES_VENTAS, contraasiento, type LineaAsiento, type MapaCuentas, sumasYSaldos, validarAsiento } from '@octupus/dominio';
+import { asientoDeCobro, asientoDeComprobante, cierreYApertura, type ClaveCuenta, CLAVES_VENTAS, contraasiento, type LineaAsiento, type MapaCuentas, sumasYSaldos, validarAsiento } from '@octupus/dominio';
 import Decimal from 'decimal.js';
 import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
@@ -11,9 +11,11 @@ export interface NuevoAsiento {
   sociedadId: string;
   fecha: string;
   descripcion: string;
-  origen?: 'manual' | 'comprobante' | 'cobro' | 'factura_compra' | 'pago' | 'anulacion' | 'applysys';
+  origen?: 'manual' | 'comprobante' | 'cobro' | 'factura_compra' | 'pago' | 'anulacion' | 'applysys' | 'cierre' | 'apertura';
   origenId?: string | null;
   anulaA?: string | null;
+  /** Solo el cierre y la apertura del ejercicio: una cuenta dada de baja con saldo también se cierra y se reabre. */
+  admiteInactivas?: boolean;
   lineas: LineaAsiento[];
 }
 
@@ -43,7 +45,7 @@ export class ContabilidadService {
     const ids = [...new Set(a.lineas.map((l) => l.cuentaId))];
     const cs = await tx.select().from(cuentas).where(inArray(cuentas.id, ids));
     if (cs.length !== ids.length || cs.some((c) => c.sociedadId !== a.sociedadId)) throw new BadRequestException('Hay cuentas que no son de esta sociedad');
-    const mal = cs.find((c) => !c.imputable || !c.activo);
+    const mal = cs.find((c) => !c.imputable || (!c.activo && !a.admiteInactivas));
     if (mal) throw new BadRequestException(`La cuenta ${mal.codigo} ${mal.nombre} no recibe asientos (es un rubro o está inactiva)`);
     const ejercicio = Number(a.fecha.slice(0, 4));
     // Numeración correlativa sin huecos por sociedad y ejercicio
@@ -121,6 +123,52 @@ export class ContabilidadService {
     return { comprobantes: comps.length, cobros: cobs.length };
   }
 
+  // ── Cierre del ejercicio ──
+
+  /**
+   * Cierra el ejercicio como APPLYSYS (opción B): asiento de cierre al 31/12 que cancela todas las cuentas y asiento de
+   * apertura al 01/01 que las reabre con el mismo saldo, incluidas las de resultado. Después cierra la contabilidad
+   * hasta el 31/12 para que no entren asientos de ese año.
+   */
+  async cerrarEjercicio(tx: Tx, sociedadId: string, ejercicio: number) {
+    const fin = `${ejercicio}-12-31`;
+    const inicio = `${ejercicio + 1}-01-01`;
+    const [ya] = await tx.select({ id: asientos.id }).from(asientos).where(and(eq(asientos.sociedadId, sociedadId), eq(asientos.ejercicio, ejercicio), eq(asientos.origen, 'cierre'), eq(asientos.anulado, false)));
+    if (ya) throw new BadRequestException(`El ejercicio ${ejercicio} ya está cerrado`);
+    const cerrado = await this.cerradoHasta(tx, sociedadId);
+    if (cerrado && cerrado >= fin) throw new BadRequestException(`La contabilidad está cerrada hasta el ${cerrado.split('-').reverse().join('/')}: reabrila hasta antes del 31/12/${ejercicio} para cerrar el ejercicio`);
+    const ls = await tx
+      .select({ cuentaId: asientosLineas.cuentaId, debe: asientosLineas.debe, haber: asientosLineas.haber })
+      .from(asientosLineas)
+      .innerJoin(asientos, eq(asientos.id, asientosLineas.asientoId))
+      .where(and(eq(asientos.sociedadId, sociedadId), lte(asientos.fecha, fin)));
+    const { cierre, apertura } = cierreYApertura(ls);
+    if (!cierre.length) throw new BadRequestException(`No hay saldos al 31/12/${ejercicio}: no hay nada que cerrar`);
+    const c = await this.registrar(tx, { sociedadId, fecha: fin, descripcion: `Asiento de Cierre del ejercicio ${ejercicio}`, origen: 'cierre', admiteInactivas: true, lineas: cierre });
+    const a = await this.registrar(tx, { sociedadId, fecha: inicio, descripcion: `Asiento de Apertura del ejercicio ${ejercicio + 1}`, origen: 'apertura', admiteInactivas: true, lineas: apertura });
+    await tx.insert(cierresContables).values({ sociedadId, cerradoHasta: fin }).onConflictDoUpdate({ target: cierresContables.sociedadId, set: { cerradoHasta: fin } });
+    const total = apertura.reduce((s, l) => s.plus(l.debe), new Decimal(0)).toFixed(2);
+    return { ejercicio, cierre: { numero: c.numero, fecha: fin, lineas: cierre.length }, apertura: { numero: a.numero, fecha: inicio, lineas: apertura.length }, total, cerradoHasta: fin };
+  }
+
+  /**
+   * Deshace el cierre (por ejemplo, para repetir la copia de APPLYSYS): borra el asiento de cierre y el de apertura y
+   * reabre la contabilidad. Solo mientras el ejercicio nuevo no tenga otros asientos.
+   */
+  async reabrirEjercicio(tx: Tx, sociedadId: string, ejercicio: number) {
+    const propios = await tx.select().from(asientos).where(and(eq(asientos.sociedadId, sociedadId), eq(asientos.anulado, false), inArray(asientos.origen, ['cierre', 'apertura']), inArray(asientos.ejercicio, [ejercicio, ejercicio + 1])));
+    const cierre = propios.find((x) => x.origen === 'cierre' && x.ejercicio === ejercicio);
+    const apertura = propios.find((x) => x.origen === 'apertura' && x.ejercicio === ejercicio + 1);
+    if (!cierre) throw new BadRequestException(`El ejercicio ${ejercicio} no está cerrado`);
+    const [otros] = await tx.select({ n: sql<number>`count(*)` }).from(asientos).where(and(eq(asientos.sociedadId, sociedadId), eq(asientos.ejercicio, ejercicio + 1), sql`${asientos.origen} <> 'apertura'`));
+    if (Number(otros.n) > 0) throw new BadRequestException(`El ejercicio ${ejercicio + 1} ya tiene asientos: el cierre de ${ejercicio} no se puede deshacer`);
+    const ids = [cierre.id, ...(apertura ? [apertura.id] : [])];
+    await tx.delete(asientosLineas).where(inArray(asientosLineas.asientoId, ids));
+    await tx.delete(asientos).where(inArray(asientos.id, ids));
+    await tx.delete(cierresContables).where(eq(cierresContables.sociedadId, sociedadId));
+    return { ejercicio, reabierto: true };
+  }
+
   // ── Libros y balances ──
 
   async diario(sociedadId: string, desde: string, hasta: string) {
@@ -159,7 +207,8 @@ export class ContabilidadService {
       .select({ cuentaId: asientosLineas.cuentaId, debe: asientosLineas.debe, haber: asientosLineas.haber })
       .from(asientosLineas)
       .innerJoin(asientos, eq(asientos.id, asientosLineas.asientoId))
-      .where(and(eq(asientos.sociedadId, sociedadId), gte(asientos.fecha, desde), lte(asientos.fecha, hasta)));
+      // El asiento de cierre deja todo en cero: las sumas y saldos se muestran sin él (como APPLYSYS)
+      .where(and(eq(asientos.sociedadId, sociedadId), gte(asientos.fecha, desde), lte(asientos.fecha, hasta), sql`${asientos.origen} <> 'cierre'`));
     const plan = await db.select().from(cuentas).where(eq(cuentas.sociedadId, sociedadId));
     const filas = sumasYSaldos(ls).map((f) => {
       const c = plan.find((p) => p.id === f.cuentaId)!;
