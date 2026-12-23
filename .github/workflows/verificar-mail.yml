@@ -1,0 +1,28 @@
+name: Verificar mail
+
+# Habilita un mail de octupus.com para recibir los códigos de ingreso mientras el dominio no esté verificado
+# (ver infra/lightsail/verificar-mail.sh). Se corre a mano.
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Mail de octupus.com"
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROL_DESPLIEGUE }}
+          aws-region: us-east-1
+      - run: bash infra/lightsail/verificar-mail.sh
+        env:
+          EMAIL: ${{ inputs.email }}
