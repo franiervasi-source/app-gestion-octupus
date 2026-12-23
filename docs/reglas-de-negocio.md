@@ -12,8 +12,8 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Tipo de cambio: serie histórica, se puede actualizar y ver su evolución | Pedido inicial | 2026-12-09 |
 | Los clientes del exterior (Paraguay, Ecuador, Uruguay) los factura otra sociedad del grupo desde afuera; Pizquiz nunca emitió factura E | Juan Ignacio | 2026-12-10 |
 | Sueldos visibles solo con el permiso `rrhh:ver_sueldos` | Pedido inicial | 2026-12-09 |
-| Cierre del ejercicio como APPLYSYS (opción B): asiento de cierre al 31/12 que cancela todas las cuentas y asiento de apertura al 01/01 que las reabre con el mismo saldo, incluidas las de resultado (sin refundición contra Resultado del ejercicio) | Juan Ignacio | 2026-12-21 |
-| La nota de débito por diferencia de cambio va a la cuenta de Diferencias de cambio (en APPLYSYS va a 411 Ventas; en la app se decidió separarla). El importe de la ND es lo cobrado en pesos (con retenciones) menos el total en pesos de la factura, IVA incluido | Juan Ignacio | 2026-12-21 |
+| Cierre del ejercicio como APPLYSYS (opción B): asiento de cierre al 31/12 que cancela todas las cuentas y asiento de apertura al 01/01 que las reabre con el mismo saldo, incluidas las de resultado (sin refundición contra Resultado del ejercicio) | Francisco Iervasi | 2026-12-21 |
+| La nota de débito por diferencia de cambio va a la cuenta de Diferencias de cambio (en APPLYSYS va a 411 Ventas; en la app se decidió separarla). El importe de la ND es lo cobrado en pesos (con retenciones) menos el total en pesos de la factura, IVA incluido | Francisco Iervasi | 2026-12-21 |
 
 ## Tomadas por defecto (a confirmar)
 
@@ -207,7 +207,7 @@ Juan Ignacio pidió ver lo mismo en la app y en APPLYSYS: libro diario desde el 
 - La cartera completa solo proveedores sin CUIT (no pisa lo cargado a mano) y no cambia si se les retiene: la columna Ganancias de APPLYSYS dice si está inscripto, no si se le retiene.
 
 ## Cierre del ejercicio (decidido 21/12/2026: opción B, como APPLYSYS)
-- Se eligió entre A (cierre normal: refundición de las cuentas de resultado contra la 332 y apertura solo con cuentas patrimoniales) y B (como APPLYSYS). Juan Ignacio eligió **B**.
+- Se eligió entre A (cierre normal: refundición de las cuentas de resultado contra la 332 y apertura solo con cuentas patrimoniales) y B (como APPLYSYS). Francisco Iervasi eligió **B**.
 - Contabilidad › Configuración y cierre › "Cierre del ejercicio": arma el asiento de cierre al 31/12 (cancela el saldo de todas las cuentas con saldo, también dadas de baja) y el de apertura al 01/01 del año siguiente (las reabre con el mismo saldo; es el N.º 1 del ejercicio nuevo si todavía no hay otros). Después cierra la contabilidad hasta el 31/12.
 - Los dos asientos suman cero en el mayor: el saldo de cada cuenta no cambia. Las sumas y saldos se muestran sin el asiento de cierre; las de un período que empieza el 01/01 incluyen la apertura.
 - Las cuentas de ingresos y gastos arrancan el año nuevo con el saldo acumulado: el EERR deja afuera los asientos de apertura, cierre y refundición (pregunta 7).
