@@ -46,6 +46,7 @@ import { Novedades } from './paginas/rrhh/Novedades';
 import { Rrhh } from './paginas/rrhh/Rrhh';
 import { Clientes } from './paginas/ventas/Clientes';
 import { Cobros } from './paginas/ventas/Cobros';
+import { Recibo } from './paginas/ventas/Recibo';
 import { Comprobantes } from './paginas/ventas/Comprobantes';
 import { CuentaCorriente } from './paginas/ventas/CuentaCorriente';
 import { PlanFacturacion } from './paginas/ventas/PlanFacturacion';
@@ -64,6 +65,7 @@ export function App() {
       <Route path="/ingresar" element={<Ingresar />} />
       <Route path="/ingresar/2fa" element={<SegundoFactor />} />
       <Route path="/ingresar/clave" element={<CambiarClave />} />
+      <Route path="/recibo/:id" element={<ProveedorSesion><Recibo /></ProveedorSesion>} />
       <Route
         element={
           <ProveedorSesion>

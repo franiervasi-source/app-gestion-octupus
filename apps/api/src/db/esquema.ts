@@ -32,6 +32,9 @@ export const sociedades = pgTable('sociedades', {
   nombreCorto: text('nombre_corto').notNull(),
   pais: varchar('pais', { length: 2 }).notNull(), // AR, MX, CO
   identificacionFiscal: text('identificacion_fiscal'), // CUIT, RFC, NIT
+  /** Domicilio e inscripción en Ingresos Brutos que van impresos en los recibos. */
+  domicilio: text('domicilio'),
+  ingresosBrutos: text('ingresos_brutos'),
   monedaFuncional: varchar('moneda_funcional', { length: 3 }).notNull().references(() => monedas.codigo),
   activa: boolean('activa').notNull().default(true),
   ...trazabilidad,
@@ -330,6 +333,23 @@ export const cobros = pgTable('cobros', {
   /** Copiado de APPLYSYS (2026): ya está en el diario copiado, no genera asiento. */
   historico: boolean('historico').notNull().default(false),
   anulado: boolean('anulado').notNull().default(false),
+  ...trazabilidad,
+});
+
+/** Formas de cobro de un recibo (como APPLYSYS): transferencia o efectivo a una cuenta, o cheque de terceros a la cartera. */
+export const cobrosMedios = pgTable('cobros_medios', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  cobroId: uuid('cobro_id').notNull().references(() => cobros.id),
+  forma: text('forma').notNull(), // transferencia, efectivo, cheque_tercero
+  cuentaTesoreriaId: uuid('cuenta_tesoreria_id').references((): AnyPgColumn => cuentasTesoreria.id),
+  importe: numeric('importe', { precision: 18, scale: 2 }).notNull(),
+  chequeId: uuid('cheque_id').references((): AnyPgColumn => cheques.id),
+  numeroCheque: text('numero_cheque'),
+  fechaPago: date('fecha_pago'),
+  banco: text('banco'),
+  librador: text('librador'),
+  cuitLibrador: text('cuit_librador'),
+  comentario: text('comentario'),
   ...trazabilidad,
 });
 

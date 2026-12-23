@@ -14,6 +14,8 @@ const esquemaSociedad = z.object({
   nombreCorto: z.string().min(2),
   pais: z.string().length(2).transform((p) => p.toUpperCase()),
   identificacionFiscal: z.string().optional().nullable(),
+  domicilio: z.string().trim().optional().nullable(),
+  ingresosBrutos: z.string().trim().optional().nullable(),
   monedaFuncional: z.string().length(3),
   activa: z.boolean().default(true),
 });

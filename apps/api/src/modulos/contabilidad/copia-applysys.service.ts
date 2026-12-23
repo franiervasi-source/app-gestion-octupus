@@ -60,6 +60,7 @@ const AUTOMATICAS_APPLYSYS: Record<string, string> = {
   percepcion_iva: '11413',
   percepcion_iibb: '11535',
   retenciones_a_depositar: '21713',
+  valores_a_depositar: '1115',
 };
 
 /** Tipo de cuenta por el primer dígito del código de APPLYSYS. */

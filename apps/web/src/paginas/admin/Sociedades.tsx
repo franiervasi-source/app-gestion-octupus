@@ -17,6 +17,7 @@ export function Sociedades() {
   const participaciones = useQuery({ queryKey: ['participaciones'], queryFn: () => api<Participacion[]>('/participaciones') });
   const efectivas = useQuery({ queryKey: ['participaciones-efectivas'], queryFn: () => api<Efectiva[]>('/participaciones/efectivas') });
   const [dialogo, setDialogo] = useState<'sociedad' | 'accionista' | 'participacion' | null>(null);
+  const [editar, setEditar] = useState<Sociedad | null>(null);
   const editable = puede('plataforma:sociedades_editar');
   const nombre = (id: string | null) => sociedades.data?.find((s) => s.id === id)?.nombreCorto ?? accionistas.data?.find((a) => a.id === id)?.nombre ?? '';
   const refrescar = () => qc.invalidateQueries({ predicate: (q) => ['sociedades', 'accionistas', 'participaciones', 'participaciones-efectivas'].includes(String(q.queryKey[0])) });
@@ -27,6 +28,7 @@ export function Sociedades() {
       <Tabla
         filas={sociedades.data ?? []}
         clave={(s) => s.id}
+        alClicFila={editable ? setEditar : undefined}
         vacio="Todavía no hay sociedades."
         columnas={[
           { titulo: 'Sociedad', celda: (s) => <><span className="font-medium">{s.razonSocial}</span><span className="block text-texto-suave">{s.codigo}</span></> },
@@ -75,6 +77,9 @@ export function Sociedades() {
         </section>
       </div>
 
+      <Dialogo abierto={!!editar} titulo={editar ? `Datos de ${editar.nombreCorto}` : ''} alCerrar={() => setEditar(null)}>
+        {editar && <FormDatosSociedad s={editar} alListo={() => { refrescar(); setEditar(null); }} />}
+      </Dialogo>
       <Dialogo abierto={dialogo === 'sociedad'} titulo="Nueva sociedad" alCerrar={() => setDialogo(null)}>
         <FormSociedad alListo={() => { refrescar(); setDialogo(null); }} />
       </Dialogo>
@@ -85,6 +90,23 @@ export function Sociedades() {
         <FormParticipacion accionistas={accionistas.data ?? []} sociedades={sociedades.data ?? []} alListo={() => { refrescar(); setDialogo(null); }} />
       </Dialogo>
     </>
+  );
+}
+
+/** Razón social, domicilio e Ingresos Brutos: van impresos en los recibos. */
+function FormDatosSociedad({ s, alListo }: { s: Sociedad; alListo: () => void }) {
+  const [d, setD] = useState({ razonSocial: s.razonSocial, identificacionFiscal: s.identificacionFiscal ?? '', domicilio: s.domicilio ?? '', ingresosBrutos: s.ingresosBrutos ?? '' });
+  const m = useMutation({ mutationFn: () => api(`/sociedades/${s.id}`, { metodo: 'PATCH', cuerpo: { ...d, domicilio: d.domicilio || null, ingresosBrutos: d.ingresosBrutos || null } }), onSuccess: alListo });
+  const campo = (k: keyof typeof d) => ({ value: d[k], onChange: (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value }) });
+  return (
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); m.mutate(); }} className="space-y-4">
+      {m.isError && <Aviso tipo="error">{mensajeDeError(m.error)}</Aviso>}
+      <Campo etiqueta="Razón social" ayuda="Como figura en ARCA"><Entrada {...campo('razonSocial')} /></Campo>
+      <Campo etiqueta="Identificación fiscal"><Entrada {...campo('identificacionFiscal')} /></Campo>
+      <Campo etiqueta="Domicilio" ayuda="Va impreso en los recibos"><Entrada {...campo('domicilio')} /></Campo>
+      <Campo etiqueta="Ingresos Brutos" ayuda="Número de inscripción"><Entrada {...campo('ingresosBrutos')} /></Campo>
+      <div className="flex justify-end"><Boton type="submit" ocupado={m.isPending}>Guardar</Boton></div>
+    </form>
   );
 }
 

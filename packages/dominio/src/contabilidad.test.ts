@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asientoDeCobro, asientoDeComprobante, asientoDeFacturaCompra, asientoDePago, cierreYApertura, contraasiento, type MapaCuentas, saldoNatural, sumasYSaldos, totales, validarAsiento } from './contabilidad';
 
-const M: MapaCuentas = { deudores_ventas: 'DEU', ventas: 'VTA', ventas_exterior: 'VTAE', iva_debito: 'IVA', dif_cambio_positiva: 'DIF', banco: 'BCO', ret_iva: 'RIVA', ret_ganancias: 'RGAN', ret_suss: 'RSUSS', ret_iibb: 'RIIBB', proveedores: 'PROV', iva_credito: 'IVACF', percepcion_iva: 'PIVA', percepcion_iibb: 'PIIBB', retenciones_a_depositar: 'SICORE' };
+const M = { deudores_ventas: 'DEU', ventas: 'VTA', ventas_exterior: 'VTAE', iva_debito: 'IVA', dif_cambio_positiva: 'DIF', banco: 'BCO', ret_iva: 'RIVA', ret_ganancias: 'RGAN', ret_suss: 'RSUSS', ret_iibb: 'RIIBB', proveedores: 'PROV', iva_credito: 'IVACF', percepcion_iva: 'PIVA', percepcion_iibb: 'PIIBB', retenciones_a_depositar: 'SICORE' } as MapaCuentas; // sin Valores a depositar: se configura aparte
 
 describe('validación de asientos', () => {
   it('acepta un asiento balanceado', () => {
@@ -43,6 +43,22 @@ describe('asientos automáticos', () => {
     expect(l.map((x) => x.cuentaId)).toEqual(['BCO', 'RIVA', 'RGAN', 'RIIBB', 'DEU']);
     expect(totales(l).debe.toNumber()).toBe(201000);
     expect(validarAsiento(l)).toEqual([]);
+  });
+  it('recibo como APPLYSYS: transferencia al banco, cheque de terceros a Valores a depositar y retención (recibo 163398 de Urbano)', () => {
+    const l = asientoDeCobro(
+      { recibido: 7596543.5, retIva: 0, retGanancias: 127673, retSuss: 0, retIibb: 0, numero: '163398', cliente: 'Urbano', medios: [{ forma: 'transferencia', cuentaId: 'BBVA', importe: 1550192.59 }, { forma: 'cheque_tercero', importe: 6046350.91 }] },
+      { ...M, valores_a_depositar: 'VAL' },
+    );
+    expect(l.map((x) => [x.cuentaId, x.debe, x.haber])).toEqual([
+      ['BBVA', '1550192.59', '0'],
+      ['VAL', '6046350.91', '0'],
+      ['RGAN', '127673.00', '0'],
+      ['DEU', '0', '7724216.50'],
+    ]);
+    expect(validarAsiento(l)).toEqual([]);
+  });
+  it('un cheque de terceros sin la cuenta de Valores a depositar configurada no se contabiliza', () => {
+    expect(() => asientoDeCobro({ recibido: 10, retIva: 0, retGanancias: 0, retSuss: 0, retIibb: 0, numero: '1', cliente: 'X', medios: [{ forma: 'cheque_tercero', importe: 10 }] }, M)).toThrow(/Valores a depositar/);
   });
 });
 

@@ -225,6 +225,13 @@
       "when": 1797530066550,
       "tag": "0031_cierre_ejercicio",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798033768244,
+      "tag": "0032_recibo_formas_de_cobro",
+      "breakpoints": true
     }
   ]
 }
