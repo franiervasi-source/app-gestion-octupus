@@ -61,7 +61,7 @@ ip_fija() { aws lightsail get-static-ip --region "$1" --static-ip-name "$2" >/de
   aws lightsail get-static-ip --region "$1" --static-ip-name "$2" --query staticIp.ipAddress --output text; }
 IP1=$(ip_fija $R1 octupus-principal-ip); IP2=$(ip_fija $R2 octupus-respaldo-ip)
 put ip-principal "$IP1"; put ip-respaldo "$IP2"
-# Dirección provisoria hasta delegar gestion.octupuscloud.com (ver docs/runbooks/despliegue.md)
+# Dirección provisoria hasta activar el dominio propio con el flujo "Dominio propio" (ver docs/runbooks/despliegue.md)
 [ -n "$(ps produccion/dominio)" ] || put produccion/dominio "${IP1//./-}.sslip.io"
 [ -n "$(ps desarrollo/dominio)" ] || put desarrollo/dominio "${IP2//./-}.sslip.io"
 [ -n "$(ps zona-dns)" ] || put zona-dns ninguna
