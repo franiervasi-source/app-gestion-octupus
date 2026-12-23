@@ -1,5 +1,5 @@
 {
-  "id": "2d7a129f-5ff1-4563-9ae7-d1efe3385964",
+  "id": "19b16a07-68de-409d-85ea-51196631c7e5",
   "prevId": "87499fcd-48b3-4cb9-a677-8965527b1e15",
   "version": "7",
   "dialect": "postgresql",
@@ -1569,6 +1569,158 @@
           "tableTo": "comprobantes",
           "columnsFrom": [
             "comprobante_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cobros_medios": {
+      "name": "cobros_medios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "cobro_id": {
+          "name": "cobro_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "forma": {
+          "name": "forma",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cuenta_tesoreria_id": {
+          "name": "cuenta_tesoreria_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "importe": {
+          "name": "importe",
+          "type": "numeric(18, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cheque_id": {
+          "name": "cheque_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "numero_cheque": {
+          "name": "numero_cheque",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fecha_pago": {
+          "name": "fecha_pago",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "banco": {
+          "name": "banco",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "librador": {
+          "name": "librador",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cuit_librador": {
+          "name": "cuit_librador",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comentario": {
+          "name": "comentario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creado_el": {
+          "name": "creado_el",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "creado_por": {
+          "name": "creado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "modificado_el": {
+          "name": "modificado_el",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modificado_por": {
+          "name": "modificado_por",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cobros_medios_cobro_id_cobros_id_fk": {
+          "name": "cobros_medios_cobro_id_cobros_id_fk",
+          "tableFrom": "cobros_medios",
+          "tableTo": "cobros",
+          "columnsFrom": [
+            "cobro_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cobros_medios_cuenta_tesoreria_id_cuentas_tesoreria_id_fk": {
+          "name": "cobros_medios_cuenta_tesoreria_id_cuentas_tesoreria_id_fk",
+          "tableFrom": "cobros_medios",
+          "tableTo": "cuentas_tesoreria",
+          "columnsFrom": [
+            "cuenta_tesoreria_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "cobros_medios_cheque_id_cheques_id_fk": {
+          "name": "cobros_medios_cheque_id_cheques_id_fk",
+          "tableFrom": "cobros_medios",
+          "tableTo": "cheques",
+          "columnsFrom": [
+            "cheque_id"
           ],
           "columnsTo": [
             "id"
@@ -7880,6 +8032,18 @@
         },
         "identificacion_fiscal": {
           "name": "identificacion_fiscal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "domicilio": {
+          "name": "domicilio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ingresos_brutos": {
+          "name": "ingresos_brutos",
           "type": "text",
           "primaryKey": false,
           "notNull": false
