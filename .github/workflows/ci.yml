@@ -49,9 +49,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Shellcheck
-        run: shellcheck -S warning infra/lightsail/*.sh infra/lightsail/servidor/*.sh infra/lightsail/servidor/scripts/*.sh infra/lightsail/servidor/postgres/*.sh infra/lightsail/test/prueba-dominio.sh infra/scripts/*.sh
+        run: shellcheck -S warning infra/lightsail/*.sh infra/lightsail/servidor/*.sh infra/lightsail/servidor/scripts/*.sh infra/lightsail/servidor/postgres/*.sh infra/lightsail/test/prueba-dominio.sh infra/lightsail/test/prueba-verificar-mail.sh infra/scripts/*.sh
       - name: Dominio propio (aws y dig simulados)
         run: bash infra/lightsail/test/prueba-dominio.sh
+      - name: Verificar mail (aws simulado)
+        run: bash infra/lightsail/test/prueba-verificar-mail.sh
       - name: Réplica, archivo de WAL, restauración a un momento y promoción (PostgreSQL 16 real)
         run: |
           # PostgreSQL 16 desde el repositorio oficial (la imagen de Ubuntu del runner puede traer otra versión)
