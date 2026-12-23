@@ -3,7 +3,7 @@ import { asientoDeCobro, asientoDeComprobante, cierreYApertura, type ClaveCuenta
 import Decimal from 'decimal.js';
 import { and, asc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { DbService, type Tx } from '../../comun/db.service';
-import { asientos, asientosLineas, cierresContables, clientes, cobros, comprobantes, cuentas, cuentasAutomaticas, cuentasTesoreria } from '../../db/esquema';
+import { asientos, asientosLineas, cierresContables, clientes, cobros, cobrosMedios, comprobantes, cuentas, cuentasAutomaticas, cuentasTesoreria } from '../../db/esquema';
 
 export const hoyAr = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
@@ -102,7 +102,15 @@ export class ContabilidadService {
     if (!m) return null;
     const [ya] = await tx.select().from(asientos).where(and(eq(asientos.origen, 'cobro'), eq(asientos.origenId, cobroId), eq(asientos.anulado, false)));
     if (ya) return ya;
-    return this.registrar(tx, { sociedadId: c.c.sociedadId, fecha: c.c.fecha, descripcion: `Cobro ${c.c.numero ?? ''} de ${c.cliente}`.replace(/\s+/g, ' '), origen: 'cobro', origenId: c.c.id, lineas: asientoDeCobro({ ...c.c, cliente: c.cliente, cuentaBancoId: await this.cuentaContableDeTesoreria(tx, c.c.cuentaTesoreriaId) }, m) });
+    const ms = await tx.select().from(cobrosMedios).where(eq(cobrosMedios.cobroId, cobroId));
+    const medios = [];
+    for (const x of ms) medios.push({ forma: x.forma, cuentaId: await this.cuentaContableDeTesoreria(tx, x.cuentaTesoreriaId), importe: x.importe });
+    if (medios.some((x) => x.forma === 'cheque_tercero')) {
+      const [v] = await tx.select().from(cuentasAutomaticas).where(and(eq(cuentasAutomaticas.sociedadId, c.c.sociedadId), eq(cuentasAutomaticas.clave, 'valores_a_depositar')));
+      if (!v) throw new BadRequestException('Falta indicar en Contabilidad › Configuración la cuenta de Valores a depositar para los cheques de terceros');
+      m.valores_a_depositar = v.cuentaId;
+    }
+    return this.registrar(tx, { sociedadId: c.c.sociedadId, fecha: c.c.fecha, descripcion: `Cobro ${c.c.numero ?? ''} de ${c.cliente}`.replace(/\s+/g, ' '), origen: 'cobro', origenId: c.c.id, lineas: asientoDeCobro({ ...c.c, cliente: c.cliente, cuentaBancoId: await this.cuentaContableDeTesoreria(tx, c.c.cuentaTesoreriaId), medios }, m) });
   }
 
   private async cuentaContableDeTesoreria(tx: Tx, id: string | null) {

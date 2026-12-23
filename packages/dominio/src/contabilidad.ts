@@ -57,6 +57,7 @@ export const CUENTAS_AUTOMATICAS = {
   percepcion_iva: 'Percepciones de IVA sufridas',
   percepcion_iibb: 'Percepciones de IIBB sufridas',
   retenciones_a_depositar: 'Retenciones practicadas a depositar (SICORE)',
+  valores_a_depositar: 'Valores a depositar (cheques de terceros recibidos)',
 } as const;
 export type ClaveCuenta = keyof typeof CUENTAS_AUTOMATICAS;
 export type MapaCuentas = Record<ClaveCuenta, string>;
@@ -87,15 +88,23 @@ export function asientoDeComprobante(c: { tipo: 'FC' | 'NC' | 'ND'; letra: strin
 }
 
 /** Asiento de un cobro: Banco + retenciones (D) a Deudores por ventas (H). */
-export function asientoDeCobro(c: { recibido: Decimal.Value; retIva: Decimal.Value; retGanancias: Decimal.Value; retSuss: Decimal.Value; retIibb: Decimal.Value; numero: string | null; cliente: string; cuentaBancoId?: string | null }, m: MapaCuentas): LineaAsiento[] {
+/**
+ * Cobro: lo que entró (cada forma de cobro a su cuenta; sin formas, lo recibido al banco) + cada retención sufrida (D)
+ * a Deudores por ventas (H). Los cheques de terceros van a Valores a depositar, como en APPLYSYS.
+ */
+export function asientoDeCobro(
+  c: { recibido: Decimal.Value; retIva: Decimal.Value; retGanancias: Decimal.Value; retSuss: Decimal.Value; retIibb: Decimal.Value; numero: string | null; cliente: string; cuentaBancoId?: string | null; medios?: { forma: string; cuentaId?: string | null; importe: Decimal.Value }[] },
+  m: MapaCuentas,
+): LineaAsiento[] {
   const det = `Cobro ${c.numero ?? ''} ${c.cliente}`.replace(/\s+/g, ' ').trim();
-  const debe: [string, Decimal.Value][] = [
-    [c.cuentaBancoId || m.banco, c.recibido],
-    [m.ret_iva, c.retIva],
-    [m.ret_ganancias, c.retGanancias],
-    [m.ret_suss, c.retSuss],
-    [m.ret_iibb, c.retIibb],
-  ];
+  const entradas: [string, Decimal.Value][] = c.medios?.length
+    ? c.medios.map((x) => {
+        const cuenta = x.forma === 'cheque_tercero' ? m.valores_a_depositar : x.cuentaId || m.banco;
+        if (!cuenta) throw new Error('Falta indicar en Contabilidad › Configuración la cuenta de Valores a depositar para los cheques de terceros');
+        return [cuenta, x.importe] as [string, Decimal.Value];
+      })
+    : [[c.cuentaBancoId || m.banco, c.recibido]];
+  const debe: [string, Decimal.Value][] = [...entradas, [m.ret_iva, c.retIva], [m.ret_ganancias, c.retGanancias], [m.ret_suss, c.retSuss], [m.ret_iibb, c.retIibb]];
   const lineas: LineaAsiento[] = debe.filter(([, v]) => new Decimal(v).gt(0)).map(([cuentaId, v]) => ({ cuentaId, debe: new Decimal(v).toFixed(2), haber: '0', detalle: det }));
   const total = lineas.reduce((a, l) => a.plus(l.debe), new Decimal(0));
   lineas.push({ cuentaId: m.deudores_ventas, debe: '0', haber: total.toFixed(2), detalle: det });

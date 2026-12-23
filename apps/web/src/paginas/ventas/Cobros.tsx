@@ -8,7 +8,9 @@ import { useSesion } from '../../lib/sesion';
 import type { CuentaTesoreria } from '../../lib/caja';
 import { type Cliente, ESTADO_FACTURA, type EstadoFactura } from '../../lib/ventas';
 
-interface Cobro { id: string; clienteId: string; cliente: string; numero: string | null; fecha: string; formaPago: string; cuenta: string | null; recibido: string; retIva: string; retGanancias: string; retSuss: string; retIibb: string; historico: boolean; anulado: boolean; aplicaciones: { comprobanteId: string; numero: string; importe: string }[] }
+interface MedioCobro { forma: string; cuenta: string | null; importe: string; numeroCheque: string | null; fechaPago: string | null; banco: string | null }
+interface Cobro { id: string; clienteId: string; cliente: string; numero: string | null; fecha: string; formaPago: string; cuenta: string | null; recibido: string; retIva: string; retGanancias: string; retSuss: string; retIibb: string; historico: boolean; anulado: boolean; aplicaciones: { comprobanteId: string; numero: string; importe: string }[]; medios: MedioCobro[] }
+const FORMAS: Record<string, string> = { transferencia: 'Transferencia', efectivo: 'Efectivo', cheque_tercero: 'Cheque de terceros' };
 interface CuentaCorriente { facturasAbiertas: { id: string; numero: string; fecha: string; vencimiento: string | null; saldo: string; estado: EstadoFactura; moneda: string; pendienteMoneda: string }[] }
 
 const retenciones = (c: Cobro) => Number(c.retIva) + Number(c.retGanancias) + Number(c.retSuss) + Number(c.retIibb);
@@ -56,10 +58,18 @@ export function Cobros() {
               <div><dt className="text-texto-suave">Recibido</dt><dd className="tabular-nums">{numero(ver.recibido)}</dd></div>
               <div><dt className="text-texto-suave">Retenciones</dt><dd className="tabular-nums">IVA {numero(ver.retIva)} · Gan. {numero(ver.retGanancias)} · SUSS {numero(ver.retSuss)} · IIBB {numero(ver.retIibb)}</dd></div>
             </dl>
+            {ver.medios.length > 0 && (
+              <ul className="divide-y divide-linea rounded border border-linea">
+                {ver.medios.map((x, i) => <li key={i} className="flex justify-between gap-3 px-3 py-1.5"><span>{FORMAS[x.forma] ?? x.forma}{x.cuenta ? ` · ${x.cuenta}` : ''}{x.numeroCheque ? ` · cheque ${x.numeroCheque}` : ''}{x.fechaPago ? ` · pago ${fecha(x.fechaPago)}` : ''}</span><span className="tabular-nums">{numero(x.importe)}</span></li>)}
+              </ul>
+            )}
             <ul className="divide-y divide-linea rounded border border-linea">
               {ver.aplicaciones.map((a) => <li key={a.comprobanteId} className="flex justify-between px-3 py-1.5"><span>{a.numero}</span><span className="tabular-nums">{numero(a.importe)}</span></li>)}
             </ul>
-            {puede('ventas:aprobar') && !ver.anulado && !ver.historico && <div className="flex justify-end"><Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular cobro</Boton></div>}
+            <div className="flex justify-end gap-2">
+              {!ver.historico && <Boton variante="secundario" onClick={() => window.open(`/recibo/${ver.id}`, '_blank')}>Ver recibo</Boton>}
+              {puede('ventas:aprobar') && !ver.anulado && !ver.historico && <Boton variante="peligro" ocupado={anular.isPending} onClick={() => anular.mutate(ver.id)}>Anular cobro</Boton>}
+            </div>
           </div>
         )}
       </Dialogo>
@@ -71,12 +81,17 @@ function FormCobro({ alListo }: { alListo: () => void }) {
   const { sociedad } = useSesion();
   const cuentas = useQuery({ queryKey: ['caja-cuentas', sociedad?.id], queryFn: () => api<CuentaTesoreria[]>('/caja/cuentas') });
   const clientes = useQuery({ queryKey: ['ventas-clientes'], queryFn: () => api<Cliente[]>('/ventas/clientes') });
-  const [d, setD] = useState({ clienteId: '', numero: '', fecha: hoyIso(), formaPago: 'Transferencia', cuentaTesoreriaId: '', recibido: '', retIva: '', retGanancias: '', retSuss: '', retIibb: '', observaciones: '' });
+  const [d, setD] = useState({ clienteId: '', numero: '', fecha: hoyIso(), retIva: '', retGanancias: '', retSuss: '', retIibb: '', observaciones: '' });
+  const medioVacio = { forma: 'transferencia', cuentaTesoreriaId: '', importe: '', numeroCheque: '', fechaPago: '', banco: '' };
+  const [medios, setMedios] = useState([medioVacio]);
+  const setMedio = (i: number, k: keyof typeof medioVacio, v: string) => setMedios((ms) => ms.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const proximo = useQuery({ queryKey: ['ventas-proximo-recibo', sociedad?.id], queryFn: () => api<{ numero: string }>('/ventas/cobros/proximo-numero') });
   const [aplic, setAplic] = useState<Record<string, string>>({});
   const set = (k: keyof typeof d) => ({ value: d[k], onChange: (e: { target: { value: string } }) => setD((v) => ({ ...v, [k]: e.target.value })) });
   const cc = useQuery({ queryKey: ['ventas-cc', d.clienteId], enabled: !!d.clienteId, queryFn: () => api<CuentaCorriente>(`/ventas/cuenta-corriente/${d.clienteId}`) });
   const n = (v: string) => Number(v.replace(',', '.')) || 0;
-  const cancela = n(d.recibido) + n(d.retIva) + n(d.retGanancias) + n(d.retSuss) + n(d.retIibb);
+  const recibido = medios.reduce((a, x) => a + n(x.importe), 0);
+  const cancela = recibido + n(d.retIva) + n(d.retGanancias) + n(d.retSuss) + n(d.retIibb);
   const aplicado = Object.values(aplic).reduce((a, v) => a + n(v), 0);
   const abiertas = useMemo(() => (cc.data?.facturasAbiertas ?? []).filter((f) => Number(f.saldo) > 0), [cc.data]);
   // Se factura en dólares y el cliente paga en pesos al BNA vendedor del día anterior al pago
@@ -114,7 +129,12 @@ function FormCobro({ alListo }: { alListo: () => void }) {
   const m = useMutation({
     mutationFn: () =>
       api('/ventas/cobros', {
-        cuerpo: { ...d, recibido: n(d.recibido), retIva: n(d.retIva), retGanancias: n(d.retGanancias), retSuss: n(d.retSuss), retIibb: n(d.retIibb), aplicaciones: Object.entries(aplic).filter(([, v]) => n(v) > 0).map(([comprobanteId, v]) => ({ comprobanteId, importe: n(v) })) },
+        cuerpo: {
+          ...d,
+          numero: d.numero || null,
+          recibido,
+          medios: medios.filter((x) => n(x.importe) > 0).map((x) => ({ forma: x.forma, importe: n(x.importe), ...(x.forma === 'cheque_tercero' ? { numeroCheque: x.numeroCheque, fechaPago: x.fechaPago || null, banco: x.banco || null } : { cuentaTesoreriaId: x.cuentaTesoreriaId || null }) })),
+          retIva: n(d.retIva), retGanancias: n(d.retGanancias), retSuss: n(d.retSuss), retIibb: n(d.retIibb), aplicaciones: Object.entries(aplic).filter(([, v]) => n(v) > 0).map(([comprobanteId, v]) => ({ comprobanteId, importe: n(v) })) },
       }),
     onSuccess: alListo,
   });
@@ -132,11 +152,32 @@ function FormCobro({ alListo }: { alListo: () => void }) {
           </Campo>
         </div>
         <Campo etiqueta="Fecha"><Entrada type="date" {...set('fecha')} required /></Campo>
-        <Campo etiqueta="Recibo"><Entrada {...set('numero')} /></Campo>
-        <Campo etiqueta="Forma de pago"><Selector {...set('formaPago')}><option>Transferencia</option><option>Cheque</option><option>E-cheq</option><option>Efectivo</option><option>Depósito</option></Selector></Campo>
-        <Campo etiqueta="Entró en"><Selector {...set('cuentaTesoreriaId')} required><option value="">Elegí la cuenta</option>{cuentas.data?.filter((c) => c.activo && c.moneda === 'ARS' && c.tipo !== 'inversion').map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Selector></Campo>
-        <div className="col-span-2"><Campo etiqueta="Recibido en el banco ($)"><Entrada inputMode="decimal" {...set('recibido')} required /></Campo></div>
+        <Campo etiqueta="Recibo" ayuda={proximo.data ? `Vacío: ${proximo.data.numero}` : undefined}><Entrada {...set('numero')} placeholder={proximo.data?.numero} /></Campo>
       </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1 text-sm font-medium">Formas de cobro</legend>
+        {medios.map((x, i) => (
+          <div key={i} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-6">
+            <Campo etiqueta="Forma"><Selector value={x.forma} onChange={(e) => setMedio(i, 'forma', e.target.value)}><option value="transferencia">Transferencia</option><option value="cheque_tercero">Cheque de terceros</option><option value="efectivo">Efectivo</option></Selector></Campo>
+            {x.forma === 'cheque_tercero' ? (
+              <>
+                <Campo etiqueta="N.º de cheque"><Entrada value={x.numeroCheque} onChange={(e) => setMedio(i, 'numeroCheque', e.target.value)} required /></Campo>
+                <Campo etiqueta="Fecha de pago"><Entrada type="date" value={x.fechaPago} onChange={(e) => setMedio(i, 'fechaPago', e.target.value)} required /></Campo>
+                <Campo etiqueta="Banco"><Entrada value={x.banco} onChange={(e) => setMedio(i, 'banco', e.target.value)} /></Campo>
+              </>
+            ) : (
+              <div className="col-span-1 sm:col-span-3"><Campo etiqueta="Entró en"><Selector value={x.cuentaTesoreriaId} onChange={(e) => setMedio(i, 'cuentaTesoreriaId', e.target.value)} required><option value="">Elegí la cuenta</option>{cuentas.data?.filter((c) => c.activo && c.moneda === 'ARS' && c.tipo !== 'inversion').map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Selector></Campo></div>
+            )}
+            <Campo etiqueta="Importe ($)"><Entrada inputMode="decimal" value={x.importe} onChange={(e) => setMedio(i, 'importe', e.target.value)} required /></Campo>
+            {medios.length > 1 && <button type="button" onClick={() => setMedios((ms) => ms.filter((_, j) => j !== i))} className="h-9 text-sm text-texto-suave hover:text-texto" aria-label="Quitar forma de cobro">Quitar</button>}
+          </div>
+        ))}
+        <div className="flex items-center justify-between text-sm">
+          <button type="button" onClick={() => setMedios((ms) => [...ms, medioVacio])} className="text-tinta hover:underline">Agregar forma de cobro</button>
+          <span className="tabular-nums text-texto-suave">Recibido {numero(recibido)}</span>
+        </div>
+        <p className="text-xs text-texto-suave">Los cheques de terceros quedan en la cartera de Caja y bancos y van a Valores a depositar.</p>
+      </fieldset>
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <legend className="mb-1 text-sm font-medium">Retenciones que practicó el cliente</legend>
         <Campo etiqueta="IVA"><Entrada inputMode="decimal" {...set('retIva')} /></Campo>

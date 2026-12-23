@@ -20,6 +20,7 @@ export const PLAN_BASE_AR: CuentaBase[] = [
   { codigo: '1.1.01.10', nombre: 'Banco BBVA cuenta corriente' },
   { codigo: '1.1.01.11', nombre: 'Banco Galicia cuenta corriente' },
   { codigo: '1.1.01.20', nombre: 'Fondos comunes de inversión' },
+  { codigo: '1.1.01.30', nombre: 'Valores a depositar' },
   { codigo: '1.1.02', nombre: 'Créditos por ventas' },
   { codigo: '1.1.02.01', nombre: 'Deudores por ventas' },
   { codigo: '1.1.02.02', nombre: 'Deudores por ventas del exterior' },
@@ -124,6 +125,7 @@ export const AUTOMATICAS_AR: Record<ClaveCuenta, string> = {
   percepcion_iva: '1.1.03.06',
   percepcion_iibb: '1.1.03.09',
   retenciones_a_depositar: '2.1.03.04',
+  valores_a_depositar: '1.1.01.30',
 };
 
 export const tipoDeCodigo = (codigo: string) => (({ '1': 'activo', '2': 'pasivo', '3': 'patrimonio', '4': 'ingreso', '5': 'egreso' }) as const)[codigo[0] as '1'];

@@ -170,3 +170,76 @@ describe('armar el plan de facturación desde la app', () => {
     expect((await cuotasSv()).find((c: { id: string }) => c.id === primera.id)).toBeUndefined();
   });
 });
+
+describe('recibo como APPLYSYS: varias formas de cobro y cheque de terceros', () => {
+  let soc: string;
+  let cli: { id: string };
+  let fc: { id: string };
+  let banco: string;
+  let cobro: { id: string; numero: string };
+  const S = <T>(r: T) => (r as unknown as { set: (k: string, v: string) => T }).set('X-Sociedad', soc);
+
+  beforeAll(async () => {
+    soc = (await a.get('/api/sociedades')).body.find((s: { pais: string }) => s.pais === 'AR').id;
+    await a.patch(`/api/sociedades/${soc}`, { domicilio: 'Arias 3751, CABA', ingresosBrutos: '1248689-02' });
+    cli = (await a.post('/api/ventas/clientes', { sociedadId: soc, nombre: 'Urbano', razonSocial: 'URBANO EXPRESS ARGENTINA S.A.', identificacionFiscal: '30-70828643-1', monedaFacturacion: 'ARS' })).body;
+    banco = (await S(a.post('/api/caja/cuentas', { nombre: 'Banco BBVA', tipo: 'banco', moneda: 'ARS' }))).body.id;
+    fc = (await a.post('/api/ventas/comprobantes', { clienteId: cli.id, tipo: 'FC', letra: 'A', numero: '0007-00000900', fecha: hoy, moneda: 'ARS', neto: 6383651.66, iva: 1340566.84 })).body;
+    // Un recibo copiado de APPLYSYS fija la numeración
+    const r0 = await a.post('/api/ventas/cobros', { clienteId: cli.id, numero: '163409', fecha: hoy, recibido: 1000, cuentaTesoreriaId: banco, aplicaciones: [] });
+    if (r0.status !== 201) throw new Error(JSON.stringify(r0.body));
+  });
+
+  it('pide cuenta para la transferencia y número y fecha para el cheque', async () => {
+    const r = await a.post('/api/ventas/cobros', { clienteId: cli.id, fecha: hoy, recibido: 0, medios: [{ forma: 'transferencia', importe: 10 }, { forma: 'cheque_tercero', importe: 10 }], aplicaciones: [] });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toMatch(/cuenta|cheque/);
+  });
+
+  it('registra el recibo con transferencia, cheque de terceros y retención, numerado después del último', async () => {
+    expect((await S(a.get('/api/ventas/cobros/proximo-numero'))).body.numero).toBe('163410');
+    const r = await a.post('/api/ventas/cobros', {
+      clienteId: cli.id,
+      fecha: hoy,
+      recibido: 0,
+      retGanancias: 127673,
+      medios: [
+        { forma: 'transferencia', cuentaTesoreriaId: banco, importe: 1550192.59 },
+        { forma: 'cheque_tercero', importe: 6046350.91, numeroCheque: '79653436', fechaPago: mes(1), banco: 'Galicia' },
+      ],
+      aplicaciones: [{ comprobanteId: fc.id, importe: 7724216.5 }],
+    });
+    expect(r.status).toBe(201);
+    cobro = r.body;
+    expect(r.body).toMatchObject({ numero: '163410', recibido: '7596543.50', formaPago: 'Transferencia + Cheque de terceros' });
+    // El cheque queda en la cartera, con el cliente como librador
+    const chs = (await S(a.get('/api/caja/cheques'))).body as { numero: string; estado: string; librador: string; cuitLibrador: string; importe: string }[];
+    expect(chs.find((c) => c.numero === '79653436')).toMatchObject({ estado: 'en_cartera', librador: 'URBANO EXPRESS ARGENTINA S.A.', cuitLibrador: '30-70828643-1', importe: '6046350.91' });
+    // Asiento: banco, valores a depositar y retención contra deudores
+    const d = (await S(a.get(`/api/contabilidad/diario?desde=${hoy}&hasta=${hoy}`))).body as { origen: string; descripcion: string; lineas: { codigo: string; debe: string; haber: string }[] }[];
+    const asiento = d.find((x) => x.origen === 'cobro' && x.descripcion.includes('163410'))!;
+    expect(asiento.lineas.map((l) => [l.codigo, l.debe, l.haber])).toEqual([
+      ['1.1.01.10', '1550192.59', '0.00'],
+      ['1.1.01.30', '6046350.91', '0.00'],
+      ['1.1.03.03', '127673.00', '0.00'],
+      ['1.1.02.01', '0.00', '7724216.50'],
+    ]);
+  });
+
+  it('arma el recibo para imprimir con los datos de la sociedad, lo que cancela y cómo se cobró', async () => {
+    const r = await a.get(`/api/ventas/cobros/${cobro.id}/recibo`);
+    expect(r.status).toBe(200);
+    expect(r.body.sociedad).toMatchObject({ domicilio: 'Arias 3751, CABA', ingresosBrutos: '1248689-02' });
+    expect(r.body.cliente).toMatchObject({ razonSocial: 'URBANO EXPRESS ARGENTINA S.A.', cuit: '30-70828643-1' });
+    expect(r.body.aplicaciones).toMatchObject([{ numero: '0007-00000900', importe: '7724216.50' }]);
+    expect(r.body.medios.map((m: { forma: string }) => m.forma)).toEqual(['Transferencia', 'Cheque de terceros']);
+    expect(r.body).toMatchObject({ numero: '163410', recibido: '7596543.50', total: '7724216.50' });
+    expect(r.body.retenciones.ganancias).toBe('127673.00');
+  });
+
+  it('anular el recibo anula el cheque que seguía en la cartera', async () => {
+    expect((await a.post(`/api/ventas/cobros/${cobro.id}/anular`)).status).toBe(201);
+    const chs = (await S(a.get('/api/caja/cheques'))).body as { numero: string; estado: string }[];
+    expect(chs.find((c) => c.numero === '79653436')!.estado).toBe('anulado');
+  });
+});

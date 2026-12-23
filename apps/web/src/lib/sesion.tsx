@@ -26,6 +26,8 @@ export interface Sociedad {
   identificacionFiscal: string | null;
   monedaFuncional: string;
   activa: boolean;
+  domicilio?: string | null;
+  ingresosBrutos?: string | null;
 }
 
 interface ValorSesion {

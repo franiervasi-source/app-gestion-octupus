@@ -214,3 +214,10 @@ Juan Ignacio pidió ver lo mismo en la app y en APPLYSYS: libro diario desde el 
 - Las cuentas de ingresos y gastos arrancan el año nuevo con el saldo acumulado: el EERR deja afuera los asientos de apertura, cierre y refundición (pregunta 7).
 - El cierre se deshace (borra los dos asientos y reabre la contabilidad) solo mientras el ejercicio nuevo no tenga otros asientos. La copia de APPLYSYS no corre con un ejercicio cerrado: primero se deshace el cierre.
 - Orden para el 31/12/2026: última copia de APPLYSYS con todo cerrado allá, y después "Cerrar ejercicio 2026". Si el libro diario de APPLYSYS ya trae su propio asiento de cierre al 31/12, no se cierra otra vez en la app.
+
+## Recibos como APPLYSYS (23/12/2026)
+- Ejemplo: recibo 163398 de Urbano (30/06/2026): transferencia al BBVA + cheque de terceros a Valores a depositar (1115) + retención de Ganancias.
+- Un cobro tiene una o más formas: transferencia o efectivo a una cuenta de Caja y bancos (asiento a su cuenta contable) y cheque de terceros (queda en la cartera de cheques; asiento a la cuenta automática **Valores a depositar**, 1115 en el plan de APPLYSYS). Recibido = suma de las formas.
+- Número de recibo: si no se carga, el siguiente al mayor número de recibo de la sociedad (sigue la numeración de APPLYSYS, hoy 163409).
+- El recibo impreso lleva razón social, domicilio, CUIT e Ingresos Brutos de la sociedad. Domicilio de Pizquiz: **Arias 3751, CABA** (Francisco Iervasi, 23/12/2026); Ingresos Brutos 1248689-02, del recibo de APPLYSYS.
+- Al depositar o acreditar el cheque en Caja y bancos se mueve el banco; el pase contable de Valores a depositar al banco queda para el asiento manual (a validar con el estudio contable).
