@@ -37,6 +37,7 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Tipo de cambio propuesto en facturas en USD: BNA vendedor del día anterior a la emisión; en cobros, BNA vendedor del día anterior al pago (a confirmar: ¿billete o divisa?) | Regla de cobro confirmada; la cotización exacta, a confirmar | `FormComprobante.tsx`, `Cobros.tsx` |
 | Cobranza proyectada: facturas a su vencimiento; cuotas sin facturar al 1.º del mes + plazo de pago | Igual que la pestaña Flujo del Tablero | `cobranzaProyectada` |
 | Un servicio puede tener más de una cuota en el mismo mes | En el Gantt, Edenor tiene dos cuotas en nov-26 | `cuotas` sin índice único |
+| Los avisos del tablero (falta ND, cobro parcial, factura sin cuota) son solo para lo cargado en la app: las facturas copiadas de APPLYSYS no avisan | Se gestionaron en APPLYSYS y sus notas y cobros históricos no siempre quedaron asociados a la misma factura (con los datos reales daba 17 "falta ND" y 152 "sin cuota" falsos) | `VentasService.tablero` |
 
 ## Contabilidad (tomadas por defecto, a validar con el estudio contable)
 
@@ -116,7 +117,7 @@ Con 22 días, 8 h, 15 días de vacaciones y 90 % da 149,4 h. El pedido dice ≈ 
 ## Preguntas abiertas
 
 Ver el documento de propuesta. Las que bloquean módulos:
-1. Emisión de facturas cuando se apague APPLYSYS (portal de ARCA + importar PDF, o emisión directa).
+1. Emisión de facturas: **decidido el 23/12/2026** que por ahora las facturas se emiten fuera de la app y se registran en ella con su CAE; la emisión directa (web service de ARCA) queda para más adelante.
 2. Qué necesita el estudio contable y en qué formato.
 3. Tipo de cambio oficial de gestión.
 4. Ingreso con Microsoft.
