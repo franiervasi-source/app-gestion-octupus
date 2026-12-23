@@ -18,12 +18,14 @@ Cuenta 831738147571 (info@octupuscloud.com), plan Paid. Tope de 10 USD por mes (
    ```
    La clave temporal aparece en la salida del comando.
 
-## Dominio propio
-Mientras no se delegue el dominio, la app responde en direcciones provisorias del tipo `3-4-5-6.sslip.io` (con HTTPS). Para usar `gestion.octupuscloud.com`:
-1. Crear la zona en Lightsail: `aws lightsail create-domain --region us-east-1 --domain-name gestion.octupuscloud.com`.
-2. En el proveedor del dominio octupuscloud.com, agregar registros **NS** para `gestion` apuntando a los 4 servidores de nombres que muestra Lightsail.
-3. Crear los registros A de `gestion.octupuscloud.com` (IP del principal) y `dev.gestion.octupuscloud.com` (IP del respaldo).
-4. Actualizar los parámetros `/octupus/produccion/dominio`, `/octupus/desarrollo/dominio` y `/octupus/zona-dns` (= `gestion.octupuscloud.com`) y volver a publicar. Desde ahí el vigía cambia el DNS solo si cae el principal.
+## Dominio propio (gestion.octupus.com, decidido el 23/12/2026)
+Mientras no se active, la app responde en direcciones provisorias del tipo `3-4-5-6.sslip.io` (con HTTPS). El flujo **Dominio propio** de GitHub lo hace en dos pasos (`infra/lightsail/dominio.sh`):
+1. **paso = zona**: crea en Lightsail la zona `gestion.octupus.com` con los registros A (`gestion.octupus.com` → principal, `dev.gestion.octupus.com` → respaldo) y muestra en su registro los **4 NS**. No cambia nada para los usuarios.
+2. Quien administra el DNS de octupus.com (Leandro Moure o Cristian Hisas) carga esos 4 registros **NS** con nombre `gestion`. No toca el correo ni la web de octupus.com.
+3. **paso = activar**: verifica que `gestion.octupus.com` ya resuelva al principal y cambia `/octupus/produccion/dominio`, `/octupus/desarrollo/dominio` y `/octupus/zona-dns`. Si los NS todavía no se propagaron, avisa y no cambia nada.
+4. Publicar con **Desplegar** en desarrollo y en producción: los servidores toman el dominio y sacan su certificado HTTPS. Desde ahí el vigía cambia el DNS solo si cae el principal. La dirección sslip.io deja de usarse.
+
+Costo: 0 USD. La zona DNS de Lightsail no se cobra (hasta 6 zonas y 3 millones de consultas por mes).
 
 ## Cada versión
 - Merge a `main` → desarrollo (servidor de respaldo).

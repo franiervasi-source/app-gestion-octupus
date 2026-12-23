@@ -1,0 +1,32 @@
+name: Dominio propio
+
+# Pasa la app a un dominio propio (ver infra/lightsail/dominio.sh y docs/runbooks/despliegue.md). Se corre a mano y pide aprobación.
+on:
+  workflow_dispatch:
+    inputs:
+      zona:
+        description: "Dominio de la app"
+        default: gestion.octupus.com
+      paso:
+        description: "zona: crea la zona y muestra los NS · activar: con los NS cargados, pasa la app al dominio"
+        type: choice
+        options: [zona, activar]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  dominio:
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROL_DESPLIEGUE }}
+          aws-region: us-east-1
+      - run: bash infra/lightsail/dominio.sh
+        env:
+          ZONA: ${{ inputs.zona }}
+          PASO: ${{ inputs.paso }}
