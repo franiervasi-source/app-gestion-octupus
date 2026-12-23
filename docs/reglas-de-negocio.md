@@ -13,6 +13,7 @@ Criterios aprobados y pendientes. Cada regla nueva se agrega con su fecha y qui�
 | Los clientes del exterior (Paraguay, Ecuador, Uruguay) los factura otra sociedad del grupo desde afuera; Pizquiz nunca emitió factura E | Juan Ignacio | 2026-12-10 |
 | Sueldos visibles solo con el permiso `rrhh:ver_sueldos` | Pedido inicial | 2026-12-09 |
 | Cierre del ejercicio como APPLYSYS (opción B): asiento de cierre al 31/12 que cancela todas las cuentas y asiento de apertura al 01/01 que las reabre con el mismo saldo, incluidas las de resultado (sin refundición contra Resultado del ejercicio) | Juan Ignacio | 2026-12-21 |
+| La nota de débito por diferencia de cambio va a la cuenta de Diferencias de cambio (en APPLYSYS va a 411 Ventas; en la app se decidió separarla). El importe de la ND es lo cobrado en pesos (con retenciones) menos el total en pesos de la factura, IVA incluido | Juan Ignacio | 2026-12-21 |
 
 ## Tomadas por defecto (a confirmar)
 

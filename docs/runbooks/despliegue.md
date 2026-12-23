@@ -46,3 +46,17 @@ Se hace desde la app, en Contabilidad › Datos del ERP (permiso contabilidad:ap
 6. Después de la última copia (31/12/2026): Contabilidad › Configuración y cierre › "Cerrar ejercicio" 2026 (cierre y apertura como APPLYSYS). Si hay que volver a copiar, antes "Deshacer cierre".
 
 La primera copia (16/12) se hizo por API con el plan de APPLYSYS (grid.xlsx) y los saldos de clientes al 31/12/2025; quedaron guardados. Por API sigue disponible `POST /api/contabilidad/copiar-applysys` con `aPagarHoy` y, opcionales, `plan`, `clientes`, `saldosIniciales` y `proveedoresCartera`.
+
+## Pase a la app (31/12/2026 y 01/01/2027)
+APPLYSYS lo manejan Juan Ignacio y su equipo: nadie más entra a cargar ni a cerrar allá.
+
+**31/12, después del cierre de APPLYSYS**
+1. Juan Ignacio exporta de APPLYSYS: libro diario 2026 completo (01/01 al 31/12), Comprobantes a Pagar (desde dos años atrás hasta el 31/12) y la cartera de proveedores si hubo altas.
+2. Copia final en la app (pasos de la sección anterior) y control: debe = haber = total del libro diario de APPLYSYS; saldo de proveedores = total de Comprobantes a Pagar; saldos de clientes contra su Resumen de Cuenta.
+3. Si el diario de APPLYSYS no trae su propio asiento de cierre al 31/12: Contabilidad › Configuración y cierre › "Cerrar ejercicio" 2026.
+4. Respaldo completo de la base antes de empezar a operar: correr `respaldo-base.sh` en el servidor principal (además de los automáticos) y anotar la carpeta que crea.
+
+**01/01/2027 (o el primer día hábil)**
+5. Tipo de cambio BNA divisa vendedor del 31/12 cargado (lo usan las facturas del 02/01).
+6. Certificado de ARCA instalado y puntos de venta 0006 y 0007 habilitados para web services; primera factura de prueba por el menor importe posible, revisada en ARCA.
+7. Desde ese día todo se carga en la app; APPLYSYS queda solo para consulta.
