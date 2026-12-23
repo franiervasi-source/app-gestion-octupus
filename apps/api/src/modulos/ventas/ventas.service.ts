@@ -83,12 +83,15 @@ export class VentasService {
     }
     const vivas = f.facturas.filter((x) => x.estado !== 'anulada');
     const avisos: string[] = [];
-    const faltaNd = vivas.filter((x) => x.estado === 'falta_nd').length;
+    // Los avisos son para lo que se carga en la app: las facturas copiadas de APPLYSYS ya se gestionaron allá (sus
+    // notas y cobros históricos no siempre quedaron asociados a la misma factura) y no van al plan de cuotas.
+    const propias = vivas.filter((x) => !(x.factura as { historico?: boolean }).historico);
+    const faltaNd = propias.filter((x) => x.estado === 'falta_nd').length;
     if (faltaNd) avisos.push(faltaNd === 1 ? 'Una factura cobrada tiene diferencia de cambio a favor: falta emitir la nota de débito.' : `${faltaNd} facturas cobradas tienen diferencia de cambio a favor: falta emitir la nota de débito.`);
-    const parcial = vivas.filter((x) => x.estado === 'saldo_pendiente').length;
+    const parcial = propias.filter((x) => x.estado === 'saldo_pendiente').length;
     if (parcial) avisos.push(parcial === 1 ? 'Una factura tiene un cobro parcial o le falta una nota de crédito.' : `${parcial} facturas tienen un cobro parcial o les falta una nota de crédito.`);
     const asignadas = new Set(f.asignaciones.map((a) => a.comprobanteId));
-    const sinCuota = vivas.filter((x) => !asignadas.has(x.factura.id)).length;
+    const sinCuota = propias.filter((x) => !asignadas.has(x.factura.id)).length;
     if (sinCuota) avisos.push(sinCuota === 1 ? 'Una factura no está asignada a ninguna cuota del plan.' : `${sinCuota} facturas no están asignadas a ninguna cuota del plan.`);
     return {
       hoy: f.hoy,

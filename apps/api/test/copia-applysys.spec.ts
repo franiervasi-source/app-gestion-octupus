@@ -74,6 +74,12 @@ describe('copia de 2026 desde APPLYSYS', () => {
     expect(d.every((x) => x.origen === 'applysys')).toBe(true);
   });
 
+  it('las facturas copiadas no generan avisos en el tablero (se gestionaron en APPLYSYS)', async () => {
+    const t = await a.get('/api/ventas/tablero');
+    expect(t.status).toBe(200);
+    expect(t.body.avisos).toEqual([]);
+  });
+
   it('se repite desde la app solo con el diario, lo que se debe hoy y la cartera de proveedores', async () => {
     // El cliente se renombró en la app: igual se lo reconoce por su nombre de APPLYSYS
     const cli = ((await a.get('/api/ventas/clientes')).body as { id: string; nombre: string; nombreApplysys: string }[]).find((c) => c.nombre === 'EDENOR')!;
