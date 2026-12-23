@@ -58,5 +58,5 @@ APPLYSYS lo manejan Juan Ignacio y su equipo: nadie más entra a cargar ni a cer
 
 **01/01/2027 (o el primer día hábil)**
 5. Tipo de cambio BNA divisa vendedor del 31/12 cargado (lo usan las facturas del 02/01).
-6. Certificado de ARCA instalado y puntos de venta 0006 y 0007 habilitados para web services; primera factura de prueba por el menor importe posible, revisada en ARCA.
+6. Las facturas se siguen emitiendo fuera de la app y se registran en ella con su CAE (la emisión desde la app queda para más adelante, decisión del 23/12/2026).
 7. Desde ese día todo se carga en la app; APPLYSYS queda solo para consulta.

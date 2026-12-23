@@ -117,7 +117,7 @@ Con 22 días, 8 h, 15 días de vacaciones y 90 % da 149,4 h. El pedido dice ≈ 
 ## Preguntas abiertas
 
 Ver el documento de propuesta. Las que bloquean módulos:
-1. Emisión de facturas cuando se apague APPLYSYS (portal de ARCA + importar PDF, o emisión directa).
+1. Emisión de facturas: **decidido el 23/12/2026** que por ahora las facturas se emiten fuera de la app y se registran en ella con su CAE; la emisión directa (web service de ARCA) queda para más adelante.
 2. Qué necesita el estudio contable y en qué formato.
 3. Tipo de cambio oficial de gestión.
 4. Ingreso con Microsoft.
